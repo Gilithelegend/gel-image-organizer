@@ -147,6 +147,32 @@ def test_scan_groups_annotated_png_with_its_gel(tmp_path):
     )
 
 
+# Use regular PNG as a preview, but not raw16 or annotated PNG exports.
+def test_scan_uses_png_preview_and_excludes_other_png_types(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    image_path = project_folder / "LAB_2026-11-19_16h32m34s.png"
+    Image.new("RGB", (80, 60), "navy").save(image_path, format="PNG")
+    (project_folder / "LAB_2026-11-19_16h32m34s.raw16.png").write_bytes(
+        b"raw scanner file"
+    )
+    annotated_path = (
+        project_folder / "LAB_2026-11-19_16h32m34s.annotated.png"
+    )
+    Image.new("RGB", (80, 60), "white").save(annotated_path, format="PNG")
+
+    gels, unrecognized = scan_gel_folder(tmp_path)
+
+    gel = gels[0]
+    assert gel["preview"] == image_path.name
+    assert gel["preview_path"] == image_path
+    assert gel["original_filename"] == image_path.name
+    assert gel["annotated_preview"] == annotated_path.name
+    assert gel["annotated_preview_path"] == annotated_path
+    assert len(gel["files"]) == 3
+    assert unrecognized == []
+
+
 # Make a cached small JPEG from a normal TIFF while preserving the original.
 def test_scan_makes_cached_preview_from_normal_tiff(tmp_path):
     project_folder = tmp_path / "Project"

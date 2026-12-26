@@ -70,10 +70,11 @@ copy from a regular TIFF when a JPEG is missing.
 This function groups recognized files by project, account, date, and time,
 records NFC-normalized display filenames and previews, and returns nonmatching
 filenames separately. It keeps the actual source paths so decomposed macOS
-filenames can still be opened. If there is no JPEG, it chooses the first
-regular `.tif` as the preview source; `.raw16.tif` is excluded. It raises an
-error if the main folder is missing or is not a folder. The `generate_previews`
-switch lets CSV and import routes scan without writing cached image copies.
+filenames can still be opened. JPEGs take preview priority over regular PNGs;
+if neither is present, the first regular `.tif` is the preview source.
+Raw16 and annotated copies are never previews. It raises an error if the main
+folder is missing or is not a folder. The `generate_previews` switch lets CSV
+and import routes scan without writing cached image copies.
 
 ### `gel_notes.py`
 
@@ -318,6 +319,7 @@ This function puts rotated lane labels in a white strip above a copy of the
 source preview. At the bottom it writes the display name and original filename.
 It draws band ticks and names in the white margin to the right of the gel,
 never across the source image, and writes only the separate `.annotated.png`.
+The source preview can be either JPEG or PNG.
 
 #### `save_uploaded_annotated_image(upload, output_path)`
 
@@ -640,6 +642,11 @@ registered-mark text is cleaned.
 This test checks that raw16 TIFF and SCN exports still parse without a channel.
 Both endings must remain attached to their gel.
 
+#### `test_parse_png_scanner_files()`
+
+This test checks that ordinary PNG, raw16 PNG, and app-generated annotated PNG
+endings are parsed as three distinct file types.
+
 ### `tests/test_gel_scanner.py`
 
 This file checks scanning and grouping with temporary placeholder files, and
@@ -680,6 +687,11 @@ This test places an annotated PNG next to the original scanner file and checks
 that both appear under one gel record. It also checks that the JPEG remains
 the original preview.
 
+#### `test_scan_uses_png_preview_and_excludes_other_png_types()`
+
+This test checks that a regular PNG is selected as the preview, while raw16
+PNG data is not used as a preview and the annotated copy stays separate.
+
 #### `test_scan_makes_cached_preview_from_normal_tiff(tmp_path)`
 
 This test checks that a regular TIFF gets a small cached JPEG preview, that a
@@ -704,6 +716,11 @@ its original bytes after annotation generation and upload.
 
 This test requests a gel whose JPEG filename contains a decomposed accent and
 checks that the image is served from its original filesystem path.
+
+#### `test_image_route_serves_png_preview()`
+
+This test requests a gel with a regular PNG scanner file and checks that the
+preview route serves it as a PNG.
 
 #### `test_legacy_notes_remain_visible(tmp_path)`
 
@@ -831,6 +848,11 @@ minicircle name.
 
 This test checks that the generated image footer contains both the display
 name and original scanner filename.
+
+#### `test_annotated_image_accepts_png_preview(tmp_path)`
+
+This test makes an annotated copy from a PNG preview and checks that the
+output is a PNG image.
 
 #### `test_annotated_image_draws_band_tick_in_right_margin(tmp_path)`
 

@@ -8,7 +8,8 @@ FILENAME_PATTERN = re.compile(
     r"(?P<time>\d{2}h\d{2}m\d{2}s)"
     r"(?:[ _]*\((?P<parenthesized_channel>[^()]+)\)"
     r"|(?P<plain_channel>[\w®Â]+(?:[ _-]+[\w®Â]+)*))?"
-    r"(?P<ending>\.annotated\.png|\.raw16\.tif|\.jpg|\.tif|\.scn)$",
+    r"(?P<ending>\.annotated\.png|\.raw16\.png|\.raw16\.tif"
+    r"|\.jpg|\.png|\.tif|\.scn)$",
     re.IGNORECASE,
 )
 

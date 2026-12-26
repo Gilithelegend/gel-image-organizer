@@ -32,6 +32,28 @@ def test_annotated_image_footer_includes_original_filename(tmp_path):
     )
 
 
+# Create annotated output from a valid PNG preview.
+def test_annotated_image_accepts_png_preview(tmp_path):
+    source_path = tmp_path / "scan.png"
+    output_path = tmp_path / "gel.annotated.png"
+    Image.new("RGB", (80, 60), "navy").save(source_path, format="PNG")
+
+    create_annotated_image(
+        source_path,
+        output_path,
+        {
+            "gel": {"first_lane_position": 8, "last_lane_position": 92},
+            "lanes": [],
+        },
+        "Gel display name",
+        "scan.png",
+    )
+
+    with Image.open(output_path) as annotated:
+        assert annotated.format == "PNG"
+        assert annotated.width >= 80
+
+
 # Describe a sample lane using its minicircle, enzyme, dilution, and time.
 def test_make_sample_lane_label():
     assert make_lane_label(

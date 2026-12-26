@@ -81,10 +81,13 @@ def scan_gel_folder(
                 )
                 channels.add(parts["channel"])
                 gel["channel"] = ", ".join(sorted(channels))
-            if parts["ending"].lower() == ".jpg":
+            ending = parts["ending"].lower()
+            if ending in {".jpg", ".png"} and (
+                gel["preview"] is None or ending == ".jpg"
+            ):
                 gel["preview"] = filename
                 gel["preview_path"] = file_path
-            elif parts["ending"].lower() == ".annotated.png":
+            elif ending == ".annotated.png":
                 gel["annotated_preview"] = filename
                 gel["annotated_preview_path"] = file_path
 

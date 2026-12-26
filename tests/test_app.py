@@ -40,6 +40,22 @@ def test_image_route_serves_split_unicode_filename(tmp_path):
     assert response.mimetype == "image/jpeg"
 
 
+# Serve an imager PNG as the gel preview.
+def test_image_route_serves_png_preview(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    filename = "LAB_2026-12-24_09h10m11s.png"
+    Image.new("RGB", (80, 60), "navy").save(
+        project_folder / filename, format="PNG"
+    )
+    client = create_app(tmp_path).test_client()
+
+    response = client.get("/image/Project/LAB%202026-12-24%2009h10m11s")
+
+    assert response.status_code == 200
+    assert response.mimetype == "image/png"
+
+
 # Build a valid annotation form with chosen gel and first-lane values.
 def make_annotation_form(settings, details, running_buffer, minicircle):
     form = {"bands": "[]"}

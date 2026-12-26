@@ -71,3 +71,14 @@ def test_parse_raw16_and_scn_scanner_files():
         ".raw16.tif"
     )
     assert parse_filename("AFEK_2026-11-19_16h32m34s.scn")["channel"] == ""
+
+
+# Recognize regular PNG previews separately from raw16 and annotated PNGs.
+def test_parse_png_scanner_files():
+    assert parse_filename("LAB_2026-11-19_16h32m34s.png")["ending"] == ".png"
+    assert parse_filename("LAB_2026-11-19_16h32m34s.raw16.png")["ending"] == (
+        ".raw16.png"
+    )
+    assert parse_filename(
+        "LAB_2026-11-19_16h32m34s.annotated.png"
+    )["ending"] == ".annotated.png"
