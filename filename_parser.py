@@ -5,7 +5,8 @@ FILENAME_PATTERN = re.compile(
     r"^(?P<account>\w+)[ _]+"
     r"(?P<date>\d{4}-\d{2}-\d{2})[ _]+"
     r"(?P<time>\d{2}h\d{2}m\d{2}s)"
-    r"(?:[ _]*\((?P<channel>[^()]+)\))?"
+    r"(?:[ _]*\((?P<parenthesized_channel>[^()]+)\)"
+    r"|(?P<plain_channel>[A-Za-z0-9]+(?:[ _-]+[A-Za-z0-9]+)*))?"
     r"(?P<ending>\.raw16\.tif|\.jpg|\.tif|\.scn)$",
     re.IGNORECASE,
 )
@@ -18,5 +19,8 @@ def parse_filename(filename: str) -> dict[str, str] | None:
         return None
 
     parts = match.groupdict()
-    parts["channel"] = (parts["channel"] or "").strip()
+    parenthesized_channel = parts.pop("parenthesized_channel")
+    plain_channel = parts.pop("plain_channel")
+    channel = parenthesized_channel or plain_channel
+    parts["channel"] = " ".join((channel or "").replace("_", " ").split())
     return parts

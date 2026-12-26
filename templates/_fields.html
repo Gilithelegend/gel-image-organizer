@@ -1,0 +1,37 @@
+{% macro field_control(field, value, field_name) %}
+    {% if field.type == "select" %}
+        <select id="{{ field_name }}" name="{{ field_name }}">
+            <option value="">Choose…</option>
+            {% for option in field.options %}
+                <option value="{{ option }}"
+                    {% if value|string == option|string %}selected{% endif %}>
+                    {{ option }}
+                </option>
+            {% endfor %}
+            {% if value and value not in field.options %}
+                <option value="{{ value }}" selected>{{ value }}</option>
+            {% endif %}
+            <option value="__other__">other</option>
+        </select>
+        <label for="other_{{ field_name }}">Other value</label>
+        <input id="other_{{ field_name }}" name="other_{{ field_name }}"
+               placeholder="Type another value"
+               {% if value and value not in field.options %}value="{{ value }}"{% endif %}>
+    {% elif field.type == "checkboxes" %}
+        <fieldset>
+            {% for option in field.options %}
+                <label class="choice">
+                    <input type="checkbox" name="{{ field_name }}"
+                           value="{{ option }}"
+                           {% if option in value %}checked{% endif %}>
+                    {{ option }}
+                </label>
+            {% endfor %}
+        </fieldset>
+    {% elif field.type == "textarea" %}
+        <textarea id="{{ field_name }}" name="{{ field_name }}">{{ value }}</textarea>
+    {% else %}
+        <input id="{{ field_name }}" name="{{ field_name }}"
+               type="{{ field.type }}" value="{{ value }}">
+    {% endif %}
+{% endmacro %}

@@ -1,0 +1,80 @@
+{
+  "experiment_types": [
+    "S1 titration",
+    "S1 time course",
+    "S1 single time point",
+    "nick control",
+    "gel purification",
+    "library PCR check",
+    "other"
+  ],
+  "defaults": {
+    "lane_count": 10,
+    "thickness_mm": 1,
+    "first_lane_position": 8,
+    "last_lane_position": 92
+  },
+  "linked_scan_types": ["same gel rescanned", "second gel of the same experiment"],
+  "gel_fields": [
+    {"name": "details", "label": "Details", "type": "text"},
+    {"name": "experiment_type", "label": "Experiment type", "type": "select", "options": ["S1 titration", "S1 time course", "S1 single time point", "nick control", "gel purification", "library PCR check", "other"]},
+    {"name": "gel_type", "label": "Gel type", "type": "select", "options": ["denaturing", "native"]},
+    {"name": "acrylamide_percent", "label": "Acrylamide %", "type": "number"},
+    {"name": "thickness_mm", "label": "Thickness (mm)", "type": "number", "default": 1},
+    {"name": "running_buffer", "label": "Running buffer", "type": "select", "options": ["TBE", "TB"]},
+    {"name": "pre_run", "label": "Pre-run", "type": "text"},
+    {"name": "power", "label": "Power", "type": "text"},
+    {"name": "run_time", "label": "Run time", "type": "text"},
+    {"name": "stain", "label": "Stain", "type": "select", "options": ["none (dye label only)", "SYBR Gold", "EtBr"]},
+    {"name": "lane_count", "label": "Number of lanes", "type": "select", "options": ["10", "15"]},
+    {"name": "loading_dye", "label": "Loading dye", "type": "select", "options": ["F dye ++", "native dye"]},
+    {"name": "volume_per_lane_ul", "label": "Volume per lane (µL)", "type": "number"},
+    {"name": "ladder", "label": "Ladder", "type": "text"},
+    {"name": "quality_flags", "label": "Quality flags", "type": "checkboxes", "options": ["saturated", "uneven run", "smile", "distorted lane", "specks"]},
+    {"name": "after_run", "label": "After the run", "type": "checkboxes", "options": ["bands cut out", "quantified"]},
+    {"name": "after_run_reference", "label": "Link or file name", "type": "text"},
+    {"name": "notebook_page", "label": "Notebook page", "type": "text"},
+    {"name": "conclusion", "label": "Conclusion", "type": "textarea"},
+    {"name": "next_step", "label": "Next step", "type": "textarea"},
+    {"name": "first_lane_position", "label": "First lane position (%)", "type": "number", "default": 8},
+    {"name": "last_lane_position", "label": "Last lane position (%)", "type": "number", "default": 92}
+  ],
+  "lane_fields": [
+    {"name": "lane_role", "label": "Lane role", "type": "select", "options": ["sample", "no-enzyme control", "water control", "ladder", "empty"]},
+    {"name": "minicircle", "label": "Minicircle", "type": "select", "options": ["HA_5", "HA_6", "HA_HIGH24", "HA_LOW24", "HA_6_nick", "pool of four"]},
+    {"name": "circle_size", "label": "Circle size", "type": "select", "options": ["110 bp", "105 bp"]},
+    {"name": "prep_batch", "label": "Prep batch (ligation date)", "type": "text"},
+    {"name": "dna_concentration_nm", "label": "DNA concentration in reaction (nM)", "type": "number"},
+    {"name": "enzyme", "label": "Enzyme", "type": "select", "options": ["none", "S1", "Nt.AlwI"]},
+    {"name": "s1_dilution", "label": "S1 dilution", "type": "select", "options": ["1:10", "1:20", "1:40", "1:80"]},
+    {"name": "final_dilution", "label": "Final dilution in tube", "type": "text"},
+    {"name": "s1_stock", "label": "S1 stock (supplier, lot, units)", "type": "text"},
+    {"name": "time_min", "label": "Time (min)", "type": "select", "options": ["0", "1", "3", "5", "7", "10", "15", "20"]},
+    {"name": "replicate", "label": "Replicate", "type": "select", "options": ["A", "B"]},
+    {"name": "exclude_from_analysis", "label": "Exclude from analysis", "type": "select", "options": ["yes", "no"]},
+    {"name": "exclude_reason", "label": "Exclusion reason", "type": "text"},
+    {"name": "template", "label": "Template", "type": "text"},
+    {"name": "dilution", "label": "Dilution", "type": "select", "options": ["1:2", "1:4", "1:8", "1:16"]},
+    {"name": "pcr_cycles", "label": "PCR cycles", "type": "number"},
+    {"name": "index_pair", "label": "Index pair", "type": "text"},
+    {"name": "clean_up", "label": "Clean-up", "type": "select", "options": ["yes", "no"]}
+  ],
+  "default_lane_fields": [
+    "lane_role", "minicircle", "circle_size", "prep_batch", "dna_concentration_nm",
+    "enzyme", "s1_dilution", "final_dilution", "s1_stock", "time_min",
+    "replicate", "exclude_from_analysis", "exclude_reason"
+  ],
+  "lane_fields_by_experiment": {
+    "S1 titration": ["lane_role", "minicircle", "circle_size", "prep_batch", "dna_concentration_nm", "enzyme", "s1_dilution", "final_dilution", "s1_stock", "time_min", "replicate", "exclude_from_analysis", "exclude_reason"],
+    "S1 time course": ["lane_role", "minicircle", "circle_size", "prep_batch", "dna_concentration_nm", "enzyme", "s1_dilution", "final_dilution", "s1_stock", "time_min", "replicate", "exclude_from_analysis", "exclude_reason"],
+    "S1 single time point": ["lane_role", "minicircle", "circle_size", "prep_batch", "dna_concentration_nm", "enzyme", "s1_dilution", "final_dilution", "s1_stock", "time_min", "replicate", "exclude_from_analysis", "exclude_reason"],
+    "nick control": ["lane_role", "minicircle", "circle_size", "prep_batch", "dna_concentration_nm", "enzyme", "s1_dilution", "final_dilution", "s1_stock", "time_min", "replicate", "exclude_from_analysis", "exclude_reason"],
+    "gel purification": ["lane_role", "minicircle", "circle_size", "prep_batch", "dna_concentration_nm", "enzyme", "s1_dilution", "final_dilution", "s1_stock", "time_min", "replicate", "exclude_from_analysis", "exclude_reason"],
+    "other": ["lane_role", "minicircle", "circle_size", "prep_batch", "dna_concentration_nm", "enzyme", "s1_dilution", "final_dilution", "s1_stock", "time_min", "replicate", "exclude_from_analysis", "exclude_reason"],
+    "library PCR check": ["lane_role", "replicate", "exclude_from_analysis", "exclude_reason", "template", "dilution", "pcr_cycles", "index_pair", "clean_up"]
+  },
+  "band_names": {
+    "denaturing_s1": ["stuck in well", "DS MC (closed circle)", "SS MC (other strand nicked)", "SS linear, full length", "short fragment", "smear"],
+    "native_library_pcr": ["library product (~170 bp)", "higher bands", "primers or primer dimer", "ladder band (size)"]
+  }
+}

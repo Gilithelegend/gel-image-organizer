@@ -1,102 +1,106 @@
 <!doctype html>
+{% import "_fields.html" as fields %}
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Gel notes - {{ gel.project }}</title>
+    <title>{{ gel.display_name }} - {{ gel.project }}</title>
     <style>
         body { font-family: sans-serif; margin: 2rem; }
-        main { display: flex; gap: 2rem; align-items: flex-start; }
-        section { flex: 1; min-width: 0; }
+        main { display: grid; grid-template-columns: minmax(18rem, 1fr) 2fr; gap: 2rem; }
         img { max-width: 100%; height: auto; }
-        label { display: block; margin-top: 0.8rem; }
-        input, textarea, select { box-sizing: border-box; width: 100%; }
-        textarea { min-height: 4rem; }
-        @media (max-width: 700px) {
-            main { display: block; }
-        }
+        label { display: block; margin: 0.6rem 0 0.2rem; }
+        input, textarea, select { box-sizing: border-box; max-width: 100%; }
+        textarea { min-height: 3rem; }
+        .gel-field { margin-bottom: 0.8rem; }
+        .choice { display: inline-block; margin-right: 0.7rem; }
+        fieldset { border: 0; padding: 0; }
+        .lane-table-wrap { overflow-x: auto; margin: 1rem 0; }
+        table { border-collapse: collapse; }
+        th, td { border: 1px solid #ccc; padding: 0.35rem; text-align: left; }
+        td { min-width: 10rem; }
+        @media (max-width: 800px) { main { display: block; } }
     </style>
 </head>
 <body>
     <p><a href="{{ url_for('gel_list') }}">Back to gels</a></p>
-    <h1>{{ gel.project }} — {{ gel.date }} {{ gel.time }}</h1>
+    <h1>{{ gel.display_name }}</h1>
     <main>
         <section>
-            <h2>Preview</h2>
+            <h2>Original gel</h2>
+            <p>{{ gel.date }} {{ gel.time }} · {{ gel.channel or "no channel" }}</p>
             {% if gel.preview %}
-                <img src="{{ url_for('gel_image', gel_id=gel.id) }}"
-                     alt="Gel preview">
+                <img src="{{ url_for('gel_image', gel_id=gel.id) }}" alt="Original gel">
             {% else %}
                 <p>no preview</p>
             {% endif %}
-            <h2>Other files</h2>
+            <h2>Original files</h2>
             <ul>
                 {% for filename in gel.files %}
-                    {% if filename != gel.preview %}
-                        <li>{{ filename }}</li>
-                    {% endif %}
+                    <li>{{ filename }}</li>
                 {% endfor %}
             </ul>
         </section>
         <section>
-            <h2>Experiment notes</h2>
-            {% if saved %}
-                <p>Notes saved.</p>
-            {% endif %}
-            {% if error %}
-                <p role="alert">{{ error }}</p>
-            {% endif %}
-            <form method="post">
-                <label for="title">Title</label>
-                <input id="title" name="title" value="{{ notes.title }}">
+            <h2>Structured annotation</h2>
+            {% if saved %}<p role="status">Annotation saved.</p>{% endif %}
+            <form method="post" id="annotation-form">
+                <p>Scan date: {{ gel.date }} · Scan time: {{ gel.time }} ·
+                   Imaging channel: {{ gel.channel or "none" }}</p>
+                <h3>Gel level</h3>
+                {% for field in gel_fields %}
+                    <div class="gel-field">
+                        <label for="gel_{{ field.name }}">{{ field.label }}</label>
+                        {{ fields.field_control(field, annotation.gel.get(field.name, ""), "gel_" ~ field.name) }}
+                    </div>
+                {% endfor %}
 
-                <label for="gel_type">Gel type</label>
-                <input id="gel_type" name="gel_type" value="{{ notes.gel_type }}">
+                <h3>Linked scans in {{ gel.project }}</h3>
+                {% for other in other_gels %}
+                    <label>
+                        <input type="checkbox" name="linked_scans"
+                               value="{{ other.id }}"
+                               {% if other.id in saved_links %}checked{% endif %}>
+                        {{ other.date }} {{ other.time }}
+                    </label>
+                    <select name="link_type_{{ other.id }}">
+                        {% for relation in settings.linked_scan_types %}
+                            <option value="{{ relation }}"
+                                {% if saved_links.get(other.id) == relation %}selected{% endif %}>
+                                {{ relation }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                {% else %}
+                    <p>No other gels in this project.</p>
+                {% endfor %}
 
-                <label for="gel_percentage">Gel percentage</label>
-                <input id="gel_percentage" name="gel_percentage"
-                       value="{{ notes.gel_percentage }}">
-
-                <label for="buffer">Buffer</label>
-                <input id="buffer" name="buffer" value="{{ notes.buffer }}">
-
-                <label for="stain_or_dye">Stain or dye</label>
-                <input id="stain_or_dye" name="stain_or_dye"
-                       value="{{ notes.stain_or_dye }}">
-
-                <label for="lanes">Lanes (one per line, including the ladder)</label>
-                <textarea id="lanes" name="lanes">{{ notes.lanes }}</textarea>
-
-                <label for="expected_band_size">Expected band size</label>
-                <input id="expected_band_size" name="expected_band_size"
-                       value="{{ notes.expected_band_size }}">
-
-                <label for="result">Result</label>
-                <select id="result" name="result">
-                    <option value="" {% if not notes.result %}selected{% endif %}>
-                        Choose a result
-                    </option>
-                    <option value="worked"
-                        {% if notes.result == "worked" %}selected{% endif %}>
-                        Worked
-                    </option>
-                    <option value="did not work"
-                        {% if notes.result == "did not work" %}selected{% endif %}>
-                        Did not work
-                    </option>
-                    <option value="unclear"
-                        {% if notes.result == "unclear" %}selected{% endif %}>
-                        Unclear
-                    </option>
-                </select>
-
-                <label for="brightness_crop_changes">Brightness or crop changes</label>
-                <textarea id="brightness_crop_changes"
-                          name="brightness_crop_changes">{{ notes.brightness_crop_changes }}</textarea>
-
-                <label for="free_notes">Free notes</label>
-                <textarea id="free_notes" name="free_notes">{{ notes.free_notes }}</textarea>
-
-                <button type="submit">Save notes</button>
+                <h3>Lane annotations</h3>
+                <div class="lane-table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Select</th><th>Lane</th>
+                                {% for field in lane_fields %}<th>{{ field.label }}</th>{% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for lane in lanes %}
+                                {% set lane_index = loop.index0 %}
+                                {% set lane_number = loop.index %}
+                                <tr data-lane-index="{{ lane_index }}">
+                                    <td><input class="lane-select" type="checkbox" aria-label="Select lane {{ lane_number }}"></td>
+                                    <th>{{ lane_number }}</th>
+                                    {% for field in lane_fields %}
+                                        <td>
+                                            {{ fields.field_control(field, lane.get(field.name, ""), "lane_" ~ lane_index ~ "_" ~ field.name) }}
+                                        </td>
+                                    {% endfor %}
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <button type="submit">Save annotation</button>
             </form>
         </section>
     </main>

@@ -1,4 +1,7 @@
 import argparse
+import csv
+import io
+import json
 from pathlib import Path
 
 from flask import (
@@ -7,53 +10,239 @@ from flask import (
     redirect,
     render_template,
     request,
+    send_file,
     send_from_directory,
     url_for,
 )
 
+from gel_annotations import (
+    annotation_search_text,
+    load_annotation,
+    make_display_name,
+    make_export_rows,
+    resize_lanes,
+    save_annotation,
+)
 from gel_scanner import scan_gel_folder
-from gel_notes import NOTE_FIELDS, load_notes, save_notes
+from gel_settings import (
+    copy_settings_template,
+    list_settings_templates,
+    load_settings,
+)
 
 
-# Find one gel in the current scan by its project and canonical filename.
+SETTINGS_FILENAME = "gel_settings.json"
+
+
+# Find one gel in the current scan by its generated ID.
 def find_gel(main_folder: Path, gel_id: str) -> dict | None:
     gels, _ = scan_gel_folder(main_folder)
     return next((gel for gel in gels if gel["id"] == gel_id), None)
 
 
-# Create the Flask app and connect its pages to the supplied gel folder.
+# Find a real project folder without following symlinks.
+def find_project_folder(main_folder: Path, project: str) -> Path | None:
+    for folder in main_folder.iterdir():
+        if folder.name == project and not folder.is_symlink() and folder.is_dir():
+            return folder
+    return None
+
+
+# Load a gel's settings and annotation and prepare its display information.
+def add_gel_annotation(gel: dict, settings: dict | None) -> dict:
+    annotation = load_annotation(gel["notes_path"], settings)
+    display_name, annotated = make_display_name(gel, annotation)
+    gel["annotation"] = annotation
+    gel["display_name"] = display_name
+    gel["annotated"] = annotated
+    gel["experiment_type"] = annotation["gel"].get("experiment_type", "")
+    return gel
+
+
+# Read all gels and cache each project's optional settings file.
+def load_gels(main_folder: Path) -> tuple[list[dict], list[dict], dict[str, dict]]:
+    gels, unrecognized = scan_gel_folder(main_folder)
+    settings_by_project = {}
+    for gel in gels:
+        project = gel["project"]
+        if project not in settings_by_project:
+            settings_path = gel["project_path"] / SETTINGS_FILENAME
+            settings_by_project[project] = (
+                load_settings(settings_path) if settings_path.exists() else None
+            )
+        add_gel_annotation(gel, settings_by_project[project])
+    return gels, unrecognized, settings_by_project
+
+
+# Prepare the available settings fields and values for a gel page.
+def gel_page_values(gel: dict, settings: dict) -> dict:
+    annotation = gel["annotation"]
+    experiment_type = annotation["gel"].get("experiment_type", "")
+    lane_field_names = settings["lane_fields_by_experiment"].get(
+        experiment_type, settings.get("default_lane_fields", [])
+    )
+    fields_by_name = {
+        field["name"]: field for field in settings["lane_fields"]
+    }
+    lane_fields = [
+        fields_by_name[name]
+        for name in lane_field_names
+        if name in fields_by_name
+    ]
+    other_gels = [
+        item
+        for item in scan_gel_folder(gel["project_path"].parent)[0]
+        if item["project"] == gel["project"] and item["id"] != gel["id"]
+    ]
+    return {
+        "gel_fields": settings["gel_fields"],
+        "lane_fields": lane_fields,
+        "lanes": annotation["lanes"],
+        "other_gels": other_gels,
+        "settings": settings,
+        "saved_links": {
+            item.get("gel_id"): item.get("relationship", "")
+            for item in annotation.get("linked_scans", [])
+        },
+    }
+
+
+# Read a submitted value and validate it against its configured field.
+def read_field_value(field: dict, form, field_name: str):
+    if field["type"] == "checkboxes":
+        selected = form.getlist(field_name)
+        invalid = set(selected) - set(field["options"])
+        if invalid:
+            raise ValueError(f"Choose valid values for {field['label']}.")
+        return selected
+
+    value = form.get(field_name, "").strip()
+    if value == "__other__":
+        value = form.get(f"other_{field_name}", "").strip()
+    if field["type"] == "select":
+        allowed_values = set(field["options"]) | {"", "__other__"}
+        if value not in allowed_values and value != form.get(
+            f"other_{field_name}", ""
+        ).strip():
+            raise ValueError(f"Choose a valid value for {field['label']}.")
+        if form.get(field_name) == "__other__":
+            value = form.get(f"other_{field_name}", "").strip()
+    elif field["type"] == "number" and value:
+        try:
+            number = float(value)
+        except ValueError as error:
+            raise ValueError(f"{field['label']} must be a number.") from error
+        if field_name.endswith("position") and not 0 <= number <= 100:
+            raise ValueError(f"{field['label']} must be between 0 and 100.")
+        return number
+    return value
+
+
+# Save the gel-level and visible lane fields submitted from the annotation form.
+def read_annotation_form(
+    form, annotation: dict, settings: dict, valid_gel_ids: set[str]
+) -> dict:
+    gel_values = dict(annotation["gel"])
+    for field in settings["gel_fields"]:
+        field_name = f"gel_{field['name']}"
+        gel_values[field["name"]] = read_field_value(field, form, field_name)
+
+    lane_count_field = next(
+        field for field in settings["gel_fields"] if field["name"] == "lane_count"
+    )
+    allowed_lane_counts = {int(option) for option in lane_count_field["options"]}
+    lane_count = int(gel_values["lane_count"])
+    if lane_count not in allowed_lane_counts:
+        raise ValueError("Choose a supported number of lanes.")
+    if (
+        float(gel_values["first_lane_position"]) >=
+        float(gel_values["last_lane_position"])
+    ):
+        raise ValueError("The first lane position must be before the last.")
+
+    experiment_type = gel_values.get("experiment_type", "")
+    visible_names = settings["lane_fields_by_experiment"].get(
+        experiment_type, settings.get("default_lane_fields", [])
+    )
+    fields_by_name = {
+        field["name"]: field for field in settings["lane_fields"]
+    }
+    lanes = resize_lanes(annotation["lanes"], lane_count)
+    for index, lane in enumerate(lanes):
+        for name in visible_names:
+            field = fields_by_name.get(name)
+            if field is not None:
+                lane[name] = read_field_value(
+                    field, form, f"lane_{index}_{name}"
+                )
+
+    linked_gels = form.getlist("linked_scans")
+    if set(linked_gels) - valid_gel_ids:
+        raise ValueError("Choose only gels from this project for linked scans.")
+    linked_scans = []
+    for gel_id in linked_gels:
+        relationship = form.get(f"link_type_{gel_id}", "")
+        if relationship not in settings["linked_scan_types"]:
+            raise ValueError("Choose a valid linked-scan relationship.")
+        linked_scans.append({"gel_id": gel_id, "relationship": relationship})
+
+    annotation["gel"] = gel_values
+    annotation["lanes"] = lanes
+    annotation["linked_scans"] = linked_scans
+    annotation["title"] = gel_values.get("details", annotation.get("title", ""))
+    return annotation
+
+
+# Create the Flask app and connect the pages to the supplied gel folder.
 def create_app(main_folder: Path) -> Flask:
     scan_gel_folder(main_folder)
     app = Flask(__name__)
     app.config["MAIN_FOLDER"] = main_folder
+    app.config["SETTINGS_TEMPLATES"] = Path(__file__).parent / "settings_templates"
+    app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 
-    # Show gels with project filtering and date or project sorting.
+    # Show gels with search, filters, and project or date sorting.
     @app.get("/")
     def gel_list():
-        gels, _ = scan_gel_folder(app.config["MAIN_FOLDER"])
-        for gel in gels:
-            try:
-                gel["title"] = load_notes(gel["notes_path"])["title"]
-            except ValueError as error_message:
-                abort(500, description=str(error_message))
+        try:
+            gels, _, settings_by_project = load_gels(app.config["MAIN_FOLDER"])
+        except ValueError as error_message:
+            abort(500, description=str(error_message))
+
         projects = sorted({gel["project"] for gel in gels})
         selected_project = request.args.get("project", "")
-        if selected_project not in projects:
-            selected_project = ""
+        selected_date = request.args.get("date", "")
+        selected_experiment = request.args.get("experiment_type", "")
+        selected_minicircle = request.args.get("minicircle", "")
+        search = request.args.get("search", "").strip()
         if selected_project:
+            gels = [gel for gel in gels if gel["project"] == selected_project]
+        if selected_date:
+            gels = [gel for gel in gels if gel["date"] == selected_date]
+        if selected_experiment:
             gels = [
-                gel for gel in gels if gel["project"] == selected_project
+                gel for gel in gels
+                if gel["experiment_type"] == selected_experiment
+            ]
+        if selected_minicircle:
+            gels = [
+                gel for gel in gels
+                if any(
+                    lane.get("minicircle") == selected_minicircle
+                    for lane in gel["annotation"]["lanes"]
+                )
+            ]
+        if search:
+            gels = [
+                gel for gel in gels
+                if search.casefold() in annotation_search_text(
+                    gel["display_name"], gel["annotation"]
+                )
             ]
 
         sort_order = request.args.get("sort", "date")
         if sort_order == "project":
-            gels.sort(
-                key=lambda gel: (
-                    gel["project"].casefold(),
-                    gel["date"],
-                    gel["time"],
-                )
-            )
+            gels.sort(key=lambda gel: (gel["project"].casefold(), gel["date"], gel["time"]))
         else:
             sort_order = "date"
             gels.sort(
@@ -61,21 +250,109 @@ def create_app(main_folder: Path) -> Flask:
                 reverse=True,
             )
 
+        experiment_types = sorted(
+            {
+                item
+                for settings in settings_by_project.values()
+                if settings
+                for item in settings["experiment_types"]
+            }
+        )
+        minicircles = sorted(
+            {
+                option
+                for settings in settings_by_project.values()
+                if settings
+                for field in settings["lane_fields"]
+                if field["name"] == "minicircle"
+                for option in field["options"]
+            }
+        )
         return render_template(
             "index.html",
             gels=gels,
             projects=projects,
             selected_project=selected_project,
+            selected_date=selected_date,
+            selected_experiment=selected_experiment,
+            selected_minicircle=selected_minicircle,
+            search=search,
+            experiment_types=experiment_types,
+            minicircles=minicircles,
             sort_order=sort_order,
         )
 
-    # List filenames that do not match the Bio-Rad export format.
+    # Set up a project's settings file from one of the checked templates.
+    @app.route("/project/<path:project>/settings", methods=["GET", "POST"])
+    def project_settings(project: str):
+        project_folder = find_project_folder(app.config["MAIN_FOLDER"], project)
+        if project_folder is None:
+            abort(404)
+        settings_path = project_folder / SETTINGS_FILENAME
+        try:
+            templates = list_settings_templates(app.config["SETTINGS_TEMPLATES"])
+            current_settings = (
+                load_settings(settings_path) if settings_path.exists() else None
+            )
+        except ValueError as error_message:
+            abort(500, description=str(error_message))
+
+        if request.method == "POST":
+            if current_settings is not None:
+                abort(409, description="This project already has settings.")
+            template = next(
+                (item for item in templates if item.name == request.form.get("template")),
+                None,
+            )
+            if template is None:
+                abort(400, description="Choose one of the available templates.")
+            try:
+                copy_settings_template(template, settings_path)
+            except ValueError as error_message:
+                abort(400, description=str(error_message))
+            return redirect(url_for("project_settings", project=project))
+
+        return render_template(
+            "project.html",
+            project=project,
+            templates=templates,
+            current_settings=current_settings,
+        )
+
+    # List one row per lane and download all annotation data as CSV.
+    @app.get("/export.csv")
+    def export_annotations():
+        try:
+            gels, _, _ = load_gels(app.config["MAIN_FOLDER"])
+        except ValueError as error_message:
+            abort(500, description=str(error_message))
+        headers, rows = make_export_rows(gels)
+        output = io.StringIO(newline="")
+        writer = csv.DictWriter(output, fieldnames=headers)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow(
+                {
+                    key: json.dumps(value, ensure_ascii=False)
+                    if isinstance(value, (list, dict))
+                    else value
+                    for key, value in row.items()
+                }
+            )
+        return send_file(
+            io.BytesIO(output.getvalue().encode("utf-8-sig")),
+            mimetype="text/csv",
+            as_attachment=True,
+            download_name="gel_annotations.csv",
+        )
+
+    # List filenames that do not match the scanner export formats.
     @app.get("/unrecognized")
     def unrecognized_files():
         _, files = scan_gel_folder(app.config["MAIN_FOLDER"])
         return render_template("unrecognized.html", files=files)
 
-    # Send a gel's registered JPEG preview without changing the source file.
+    # Serve a registered gel preview without changing the source file.
     @app.get("/image/<path:gel_id>")
     def gel_image(gel_id: str):
         gel = find_gel(app.config["MAIN_FOLDER"], gel_id)
@@ -83,42 +360,54 @@ def create_app(main_folder: Path) -> Flask:
             abort(404)
         return send_from_directory(gel["project_path"], gel["preview"])
 
-    # Show a gel's files and read or save its experiment notes.
+    # Show or save one gel's structured annotations.
     @app.route("/gel/<path:gel_id>", methods=["GET", "POST"])
     def gel_detail(gel_id: str):
         gel = find_gel(app.config["MAIN_FOLDER"], gel_id)
         if gel is None:
             abort(404)
-
-        error = None
-        if request.method == "POST":
-            try:
-                save_notes(gel["notes_path"], request.form)
-            except ValueError as error_message:
-                error = str(error_message)
-                notes = {
-                    field: request.form.get(field, "") for field in NOTE_FIELDS
-                }
-                return (
-                    render_template(
-                        "gel.html", gel=gel, notes=notes, error=error
-                    ),
-                    400,
-                )
+        project_folder = gel["project_path"]
+        settings_path = project_folder / SETTINGS_FILENAME
+        if not settings_path.exists():
             return redirect(
-                url_for("gel_detail", gel_id=gel_id, saved="yes")
+                url_for("project_settings", project=gel["project"])
             )
-
         try:
-            notes = load_notes(gel["notes_path"])
+            settings = load_settings(settings_path)
+            annotation = load_annotation(gel["notes_path"], settings)
+            gel.update(
+                annotation=annotation,
+                display_name=make_display_name(gel, annotation)[0],
+                annotated=make_display_name(gel, annotation)[1],
+            )
         except ValueError as error_message:
             abort(500, description=str(error_message))
+
+        if request.method == "POST":
+            try:
+                project_gels = [
+                    item
+                    for item in scan_gel_folder(project_folder.parent)[0]
+                    if item["project"] == gel["project"] and item["id"] != gel["id"]
+                ]
+                annotation = read_annotation_form(
+                    request.form,
+                    annotation,
+                    settings,
+                    {item["id"] for item in project_gels},
+                )
+                save_annotation(gel["notes_path"], annotation)
+            except ValueError as error_message:
+                abort(400, description=str(error_message))
+            return redirect(url_for("gel_detail", gel_id=gel_id, saved="yes"))
+
+        page_values = gel_page_values(gel, settings)
         return render_template(
             "gel.html",
             gel=gel,
-            notes=notes,
-            error=error,
+            annotation=annotation,
             saved=request.args.get("saved") == "yes",
+            **page_values,
         )
 
     return app
@@ -127,7 +416,7 @@ def create_app(main_folder: Path) -> Flask:
 # Start the local web server using the main folder from the command line.
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Browse and take notes on Bio-Rad gel exports."
+        description="Browse and annotate Bio-Rad gel exports."
     )
     parser.add_argument("main_folder", type=Path)
     arguments = parser.parse_args()

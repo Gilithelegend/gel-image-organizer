@@ -13,9 +13,20 @@
 </head>
 <body>
     <h1>Gel Image Organizer</h1>
-    <p><a href="{{ url_for('unrecognized_files') }}">Unrecognized files</a></p>
+    <p><a href="{{ url_for('unrecognized_files') }}">Unrecognized files</a> ·
+       <a href="{{ url_for('export_annotations') }}">Export all annotations</a></p>
+    <p>Project settings:
+        {% for project in projects %}
+            <a href="{{ url_for('project_settings', project=project) }}">{{ project }}</a>{% if not loop.last %}, {% endif %}
+        {% else %}
+            none
+        {% endfor %}
+    </p>
 
     <form method="get" action="{{ url_for('gel_list') }}">
+        <label for="search">Search:</label>
+        <input id="search" name="search" value="{{ search }}"
+               placeholder="Display name, minicircle, notes">
         <label for="project">Project:</label>
         <select id="project" name="project">
             <option value="">All projects</option>
@@ -23,6 +34,28 @@
                 <option value="{{ project }}"
                     {% if project == selected_project %}selected{% endif %}>
                     {{ project }}
+                </option>
+            {% endfor %}
+        </select>
+        <label for="date">Date:</label>
+        <input id="date" name="date" type="date" value="{{ selected_date }}">
+        <label for="experiment_type">Experiment type:</label>
+        <select id="experiment_type" name="experiment_type">
+            <option value="">All experiment types</option>
+            {% for item in experiment_types %}
+                <option value="{{ item }}"
+                    {% if item == selected_experiment %}selected{% endif %}>
+                    {{ item }}
+                </option>
+            {% endfor %}
+        </select>
+        <label for="minicircle">Minicircle:</label>
+        <select id="minicircle" name="minicircle">
+            <option value="">All minicircles</option>
+            {% for item in minicircles %}
+                <option value="{{ item }}"
+                    {% if item == selected_minicircle %}selected{% endif %}>
+                    {{ item }}
                 </option>
             {% endfor %}
         </select>
@@ -43,12 +76,12 @@
             <thead>
                 <tr>
                     <th>Preview</th>
-                    <th>Title</th>
+                    <th>Display name</th>
                     <th>Project</th>
                     <th>Date</th>
-                    <th>Time</th>
                     <th>Channel</th>
-                    <th>Notes</th>
+                    <th>Experiment type</th>
+                    <th>Annotated</th>
                 </tr>
             </thead>
             <tbody>
@@ -64,16 +97,14 @@
                         </td>
                         <td>
                             <a href="{{ url_for('gel_detail', gel_id=gel.id) }}">
-                                {{ gel.title or "(no title)" }}
+                                {{ gel.display_name }}
                             </a>
                         </td>
-                        <td>
-                            {{ gel.project }}
-                        </td>
+                        <td>{{ gel.project }}</td>
                         <td>{{ gel.date }}</td>
-                        <td>{{ gel.time }}</td>
                         <td>{{ gel.channel or "—" }}</td>
-                        <td>{{ "yes" if gel.has_notes else "no" }}</td>
+                        <td>{{ gel.experiment_type or "—" }}</td>
+                        <td>{{ "yes" if gel.annotated else "no" }}</td>
                     </tr>
                 {% endfor %}
             </tbody>

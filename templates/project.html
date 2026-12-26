@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Project settings - {{ project }}</title>
+</head>
+<body>
+    <p><a href="{{ url_for('gel_list') }}">Back to gels</a></p>
+    <h1>Project settings: {{ project }}</h1>
+    {% if current_settings %}
+        <p>Settings are installed. Edit dropdown choices from a gel page.</p>
+    {% else %}
+        <p>Choose a settings template to create {{ project }}/gel_settings.json.</p>
+        <form method="post">
+            <label for="template">Settings template</label>
+            <select id="template" name="template" required>
+                {% for template in templates %}
+                    <option value="{{ template.name }}">{{ template.stem.replace("_", " ") }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit">Use this template</button>
+        </form>
+    {% endif %}
+</body>
+</html>

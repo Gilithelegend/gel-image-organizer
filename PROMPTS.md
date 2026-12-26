@@ -128,3 +128,179 @@ Add a "title" field to the notes of each gel.
 - Show the Project column as plain text, not a link.
 - Add or update the tests and run them. Update README.md and EXPLAIN.md.
 - Add this message to PROMPTS.md. Then commit and push.
+
+## Follow-up request: structured annotation
+
+The gel organizer works. Now I want to extend it with structured annotation,
+based on my spec below. The goal: the next person in the lab can see what
+every gel is without asking me.
+
+Keep the same rules as before: I am a beginner and must be able to explain
+the code, so keep it simple, with small functions and a short comment above
+each one. Never rename, move, change or delete the original image files.
+The tool may only create or change its own files (.json notes, settings,
+.annotated.png, exports).
+
+Work in three phases. After each phase: run all tests, fix failures, update
+README.md and EXPLAIN.md, add this message to PROMPTS.md (once), commit and
+push. Do Phase 1 and Phase 2 without stopping. STOP before Phase 3 and wait
+until I write "next".
+
+Existing notes files (.json) that I already saved must still load.
+
+About the "title" field you just added: keep it. It becomes the "details"
+part of the display name described in point 6 below, so any title I already
+typed must still show.
+
+==================================================
+PHASE 1: reading names, dropdown annotation, search, export
+==================================================
+
+1. FILE NAMES
+The parser must read all of these scanner names:
+  AFEK 2026-11-19 16h32m34s(Fluorescein).tif
+  AFEK_2026-12-22_14h00m58sFluorescein.jpg
+  AFEK_2026-11-23_16h21m57sEthidium_Bromide.jpg
+  AFEK_2026-11-24_16h36m35sSYBR___Gold.jpg
+So: spaces or underscores between parts, the channel with or without
+parentheses, and underscores inside the channel name (one or several) mean
+a space. Show channels as "Fluorescein", "Ethidium Bromide", "SYBR Gold".
+The .raw16.tif and .scn files still belong to their gel. Add a test for
+each of the four names above.
+
+2. SETTINGS FILE (no dropdown choices written inside the Python code)
+- All fields, dropdown choices, templates and band names live in one JSON
+  settings file per project folder, called "gel_settings.json".
+- Put a ready-made settings file for my project in the repo at
+  "settings_templates/s1_minicircle.json", and a small generic one at
+  "settings_templates/generic.json".
+- If a project folder has no gel_settings.json, the project page shows a
+  dropdown of the templates in settings_templates/ and copies the one I
+  pick into the project folder.
+- Explain the layout of the settings file in the README, so the next
+  person can add a choice by editing one line.
+- Every dropdown also has an "other" choice with a text box.
+
+3. GEL LEVEL (once per gel) - replaces the simple notes form
+  Scan date and time: automatic, from the file name
+  Imaging channel: automatic, from the file name
+  Experiment type: S1 titration / S1 time course / S1 single time point /
+    nick control / gel purification / library PCR check / other
+  Gel type: denaturing / native
+  Acrylamide %: number.  Thickness: default 1 mm
+  Running buffer: TBE / TB
+  Run conditions: pre-run, power, run time (three short text boxes)
+  Stain: none (dye label only) / SYBR Gold / EtBr
+  Number of lanes: 10 / 15
+  Loading dye: F dye ++ / native dye.  Volume per lane: number in µL
+  Ladder: text, or "none"
+  Linked scans: pick other gels of the same project, each marked as
+    "same gel rescanned" or "second gel of the same experiment"
+  Quality flags (tick boxes): saturated / uneven run / smile /
+    distorted lane / specks
+  After the run (tick boxes): bands cut out / quantified, with a text box
+    for a link or file name
+  Notebook page, conclusion, next step: three free text boxes
+
+4. LANE LEVEL (a table with one row per lane; rows = number of lanes)
+  Lane role: sample / no-enzyme control / water control / ladder / empty
+  Minicircle: HA_5 / HA_6 / HA_HIGH24 / HA_LOW24 / HA_6_nick / pool of four
+  Circle size: 110 bp / 105 bp
+  Prep batch: text (ligation date)
+  DNA concentration in reaction: number in nM
+  Enzyme: none / S1 / Nt.AlwI
+  S1 dilution: 1:10 / 1:20 / 1:40 / 1:80, plus a text box for the final
+    dilution in the tube
+  S1 stock: text (supplier, lot, units)
+  Time: 0 / 1 / 3 / 5 / 7 / 10 / 15 / 20 min
+  Replicate: A / B
+  Exclude from analysis: yes / no, with a reason text box
+  Library gels only: template (text), dilution (1:2 / 1:4 / 1:8 / 1:16),
+    PCR cycles (number), index pair (text), clean-up yes / no
+
+5. TEMPLATES
+Picking the experiment type decides which lane fields are shown:
+- S1 titration, S1 time course, S1 single time point, nick control,
+  gel purification, other: all lane fields except the "library gels only"
+  ones.
+- library PCR check: lane role, replicate, exclude from analysis and the
+  "library gels only" fields.
+This mapping is stored in the settings file, not in the code.
+
+6. DISPLAY NAME (do NOT rename files)
+- Each gel gets a display name built as: date_experiment_details_time,
+  for example 2026-11-19_S1-time-course_pooled_nick-control_1632.
+  Date, experiment type and time are filled in automatically; "details" is
+  a short text box I fill in.
+- The list page shows the display name as the link to the gel page. If the
+  gel is not annotated yet, show the scanner time as the link text.
+- The Project column becomes plain text.
+
+7. LIST PAGE: search and filter
+- A search box (matches display name, minicircle, notes text).
+- Filters: project, date, experiment type, minicircle.
+- Columns: preview, display name, project, date, channel, experiment type,
+  annotated yes/no.
+
+8. EXPORT
+- A button "Export all annotations" that writes one CSV file with one row
+  per lane. Each row also repeats the gel-level fields, the display name
+  and the original file names, so the file is understandable in Excel
+  without the tool.
+
+==================================================
+PHASE 2: saving clicks, and the annotated picture
+==================================================
+
+9. Fill a series: I select several lane rows, pick one field, type values
+   separated by commas (for example 1, 3, 10, 20) and they are filled in
+   order.
+10. Copy a lane block: copy lanes 1 to 5 onto lanes 6 to 10 (I choose the
+   ranges), so I only change the minicircle afterwards.
+11. Editable lists: next to each dropdown, an "add option" link that adds
+   a new choice to gel_settings.json (new circle, new enzyme, new band name).
+   Items 9 to 11 may need a little JavaScript. Keep it short, in one file,
+   with comments I can read out loud.
+12. Annotated image: a button "Make annotated image" on the gel page.
+   - With Pillow, make a COPY of the gel's JPEG with a white strip on top.
+   - Write one short label per lane in the strip, rotated so it fits,
+     built from the lane fields: for a sample, minicircle + enzyme and
+     dilution + time; for other roles, the lane role.
+   - Two number fields, "first lane position (%)" and "last lane position
+     (%)", default 8 and 92, set where the first and last labels sit across
+     the width. Labels between them are evenly spaced. Save the two numbers
+     in the gel's JSON.
+   - Write the display name in small text at the bottom.
+   - Save it next to the gel files as "<gel name>.annotated.png". The
+     scanner must treat this file as part of its gel.
+   - Show the original and the annotated image on the gel page.
+   - Also let me upload my own annotated image (png or jpg) that replaces
+     the generated one. Add Pillow to requirements.txt and install it.
+
+STOP HERE. Tell me what was built, the command to run it, and wait for
+"next".
+
+==================================================
+PHASE 3: bands (only after I write "next")
+==================================================
+
+13. Band level. On the gel page I click on the image to place one
+   horizontal line, pick its name from a list, then tick which lanes have
+   that band. A band has a name only (no size, no confidence, no
+   saturation tick). There is no "unknown" choice; a new name is added
+   through the editable list.
+   Band names for denaturing S1 gels: stuck in well / DS MC (closed circle) /
+   SS MC (other strand nicked) / SS linear, full length / short fragment /
+   smear.
+   Band names for native library PCR gels: library product (~170 bp) /
+   higher bands / primers or primer dimer / ladder band (size).
+   Which list is offered depends on the template, and both lists live in the
+   settings file.
+   Save each band in the gel's JSON as: name, vertical position in % of the
+   image height, and the list of lanes that have it.
+   Draw the band lines and names at the side of the annotated image, and
+   add the bands to the CSV export.
+
+NOT IN THIS PROJECT
+Band quantification, automatic lane or band detection, a database, user
+accounts, putting it online.

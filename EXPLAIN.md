@@ -1,8 +1,8 @@
 # How the project works
 
 This guide describes every project file and function in plain language.
-The gel notes form starts with a title that is saved in the per-gel JSON file.
-On the main list, the title links to the gel page and the project is plain text.
+The app now uses structured gel and lane annotations driven by project JSON
+settings. The original title is kept as the Details part of the display name.
 
 ## Project and setup files
 
@@ -12,11 +12,15 @@ This file tells Git not to track Python cache files, pytest's cache, or the loca
 
 ### `PROMPTS.md`
 
-This file keeps the original project requirements and the later request to finish Steps 3–6. It records the intended behavior and the safety rule so they remain easy to check.
+This file keeps the original project requirements and follow-up requests,
+including the structured annotation specification. It records intended
+behavior and safety rules so they remain easy to check.
 
 ### `README.md`
 
-This is the user guide for the finished app, including its input format, pages, installation, tests, and startup command. It also describes the sample files and the safety limits.
+This is the user guide for the app, including input naming, project settings,
+structured annotations, search, CSV export, installation, tests, and startup.
+It also explains that original gel image files are never changed.
 
 ### `EXPLAIN.md`
 
@@ -24,7 +28,9 @@ This file is the beginner-oriented guide to every code, test, template, and samp
 
 ### `requirements.txt`
 
-This file lists Flask, which serves the local web pages, and pytest, which runs the tests. Installing from this file gives the app and test runner the packages they need.
+This file lists Flask, which serves the local web pages, and pytest, which runs
+the tests. Installing from this file gives the app and test runner what they
+need.
 
 ## Python files and functions
 
@@ -62,13 +68,123 @@ This function saves only the allowed form fields, including the title, as JSON
 and checks that the result is one of the supported choices. It refuses non-JSON
 paths and symlinked notes files to help protect image files.
 
+### `gel_settings.py`
+
+This file reads, validates, and copies a project's `gel_settings.json` file.
+Those settings define the gel and lane fields, dropdown choices, experiment
+templates, and band-name lists without putting those choices in Python code.
+
+#### `validate_settings(settings)`
+
+This function checks that a settings object has the lists and field definitions
+the forms need. It raises a clear error for a malformed configuration rather
+than rendering an incomplete form.
+
+#### `load_settings(settings_path)`
+
+This function reads one project's settings JSON and validates its structure.
+It refuses symlinked settings paths.
+
+#### `list_settings_templates(template_folder)`
+
+This function lists direct JSON template files in the repository's settings
+template folder. It ignores directories and symlinks so only regular templates
+can be selected.
+
+#### `copy_settings_template(template_path, settings_path)`
+
+This function validates a chosen template and writes a project-local copy
+named `gel_settings.json`. It refuses to write through a symlink.
+
+### `gel_annotations.py`
+
+This file loads and saves gel-level and lane-level annotation data in the
+per-gel JSON file used by older notes. It also prepares display names, search
+text, and lane-by-lane CSV export rows.
+
+#### `empty_gel_values(settings)`
+
+This function creates empty gel form values from the configured fields and
+defaults. It lets an unannotated gel open with the project's configured
+starting values.
+
+#### `resize_lanes(lanes, lane_count)`
+
+This function returns exactly the requested number of lane dictionaries,
+keeping existing lane data where possible. It supports switching between the
+configured lane counts.
+
+#### `load_annotation(notes_path, settings)`
+
+This function reads the per-gel JSON, merges configured defaults, and ensures
+there is one lane record per lane. It preserves prior note keys and carries an
+older title into the Details field.
+
+#### `save_annotation(notes_path, annotation)`
+
+This function writes the structured annotation to the existing notes JSON
+path. It refuses non-JSON paths and symlinked files.
+
+#### `make_display_name(gel, annotation)`
+
+This function combines the scan date, experiment type, Details, and compact
+scan time for an annotated gel. Until annotation exists, it returns scanner
+time and marks the record unannotated.
+
+#### `annotation_search_text(display_name, annotation)`
+
+This function turns the display name and saved annotation into case-insensitive
+search text. The list page uses it for names, minicircles, and notes.
+
+#### `make_export_rows(gels)`
+
+This function repeats gel-level information and original filenames into one
+CSV row per lane. The export can therefore be read without looking up data in
+the app.
+
 ### `app.py`
 
 This file builds the Flask app and connects the pages to the folder supplied at startup. It also contains the command-line entry point used to start the local server.
 
 #### `find_gel(main_folder, gel_id)`
 
-This function rescans the main folder and finds the gel whose safe, generated ID matches the requested page. It prevents a URL from selecting an arbitrary filesystem path.
+This function rescans the main folder and finds the gel whose generated ID
+matches the requested page. It prevents a URL from selecting an arbitrary
+filesystem path.
+
+#### `find_project_folder(main_folder, project)`
+
+This function finds a direct, non-symlink project folder by its displayed
+name. It keeps project settings routes inside the chosen main folder.
+
+#### `add_gel_annotation(gel, settings)`
+
+This function loads a gel's JSON annotation and adds its display name and
+annotation status for the list page. It supports both old notes and newer
+structured annotations.
+
+#### `load_gels(main_folder)`
+
+This function scans gels, loads each project's optional settings, and prepares
+annotations for the list and export pages. It reads a project's settings once
+per request, even when that project has several gels.
+
+#### `gel_page_values(gel, settings)`
+
+This function picks the lane fields for the gel's experiment type and finds
+other gels in its project. The gel page uses these values to render the
+settings-driven form and linked-scan choices.
+
+#### `read_field_value(field, form, field_name)`
+
+This function reads one submitted field using its configured type and choices.
+It validates dropdowns, checkbox lists, and numeric values before saving.
+
+#### `read_annotation_form(form, annotation, settings, valid_gel_ids)`
+
+This function updates gel and lane values from the submitted form and checks
+lane counts, label positions, and linked scans. Existing hidden lane values
+remain intact when an experiment type changes the visible fields.
 
 #### `create_app(main_folder)`
 
@@ -76,9 +192,19 @@ This function checks the input folder, creates the Flask app, and registers the 
 
 #### `gel_list()`
 
-This route displays the gels and their saved titles, applies a valid project
-filter, and sorts by project or by date. Date sorting is newest-first unless
-the user selects project sorting.
+This route displays the gels and supports search plus project, date, experiment
+type, and minicircle filters. It sorts by project or newest date and time.
+
+#### `project_settings(project)`
+
+This route shows the settings templates for a project that has no
+`gel_settings.json`. When one is selected, it copies the checked JSON template
+into that project's folder.
+
+#### `export_annotations()`
+
+This route makes a downloadable CSV with one row per lane and repeats the
+gel-level context and original filenames. It does not modify any gel file.
 
 #### `unrecognized_files()`
 
@@ -90,7 +216,9 @@ This route serves the JPEG only when it belongs to a gel returned by the scanner
 
 #### `gel_detail(gel_id)`
 
-This route shows one gel's preview, other filenames, and notes form, and loads previously saved notes on a normal page visit. When the form is submitted, it validates and saves the notes JSON, then redirects to show that the save succeeded.
+This route shows automatic scan information, gel-level fields, linked scans,
+and the configured lane table. When submitted, it validates and saves all
+annotation data in the existing JSON notes file.
 
 #### `main()`
 
@@ -100,15 +228,27 @@ This function reads the main gel folder path from the command line and starts Fl
 
 ### `templates/index.html`
 
-This template displays the gel table, preview thumbnails, gel titles, project
-filter, and sort menu. The title links to the gel page, showing "(no title)"
-when empty, while project names are plain text.
+This template displays preview, display name, project, date, channel,
+experiment type, and annotation status. It also provides search, filters,
+project setup links, and the CSV export action.
 
 ### `templates/gel.html`
 
-This template places the gel preview and other filenames beside the notes form.
-The title is the first form field, followed by the other notes fields, and the
-page displays save confirmation or validation errors.
+This template shows the original preview and files beside the structured
+annotation form. It renders configured gel fields, linked scans, and one
+settings-driven row for each lane.
+
+### `templates/project.html`
+
+This template lets a user choose a starter settings JSON for a project that
+does not yet have its own settings file. It confirms when project settings are
+already installed.
+
+### `templates/_fields.html`
+
+This template macro renders text, number, textarea, dropdown, and checkbox-list
+controls from settings field definitions. Reusing the macro keeps the gel and
+lane forms consistent.
 
 ### `templates/unrecognized.html`
 
@@ -136,6 +276,17 @@ This test checks that an SCN file parses without a channel. It verifies that the
 
 This test checks that an unrelated text filename returns `None`. This lets the scanner list unexpected files rather than crash.
 
+#### `test_parse_scanner_channel_names()`
+
+This test checks scanner names with parentheses, direct channel suffixes, and
+one or several underscores inside channel names. It verifies the displayed
+channel uses normal spaces.
+
+#### `test_parse_raw16_and_scn_scanner_files()`
+
+This test checks that raw16 TIFF and SCN exports still parse without a channel.
+Both endings must remain attached to their gel.
+
 ### `tests/test_gel_scanner.py`
 
 This file checks scanning and grouping against the included sample projects. It verifies recognized groups, previews, notes, and unrecognized filenames.
@@ -154,7 +305,9 @@ This test checks that scanning a nonexistent main folder raises a clear `FileNot
 
 ### `tests/test_app.py`
 
-This file checks Flask pages and the save workflow with its test client. It uses sample data or a temporary folder and verifies that saving notes leaves image bytes unchanged.
+This file checks Flask pages, settings selection, annotation saving, filtering,
+and CSV export. It uses sample data or a temporary folder and verifies that
+saving annotations leaves original image bytes unchanged.
 
 #### `make_test_client()`
 
@@ -176,9 +329,44 @@ This test checks that the separate page loads and includes the sample unrecogniz
 
 This test checks that an existing registered preview can be served and a gel with no JPEG returns not found. It prevents the app from inventing a preview for a missing image.
 
-#### `test_gel_page_saves_and_loads_notes(tmp_path)`
+#### `test_gel_page_saves_annotation_and_exports_csv(tmp_path)`
 
-This test creates a temporary project and checks that the gel page accepts and reloads notes. It also compares the image bytes before and after the save to verify that the image was not changed.
+This test installs project settings, saves gel and lane values, and checks the
+display name, search/filter routes, and CSV export. It also compares image
+bytes before and after saving to make sure the original was not changed.
+
+### `tests/test_gel_settings.py`
+
+This file checks project settings templates and the annotation helpers that
+keep old notes readable. It also checks display names and lane-based exports.
+
+#### `test_copy_project_settings_template(tmp_path)`
+
+This test copies the S1 template into a temporary project and reloads it. It
+confirms that settings are valid JSON with their expected experiment choices.
+
+#### `test_load_annotation_preserves_legacy_title(tmp_path)`
+
+This test reads an older notes file that only has the original title and free
+notes. It checks that both remain available and configured lane rows are
+created.
+
+#### `test_make_display_name_and_csv_rows()`
+
+This test checks the display name assembled from scan and annotation values.
+It also verifies that a lane export row contains original filenames.
+
+### `settings_templates/s1_minicircle.json`
+
+This ready-to-copy file provides the S1 minicircle experiment types, gel and
+lane field definitions, dropdown choices, lane-template mapping, defaults,
+and band-name lists.
+
+### `settings_templates/generic.json`
+
+This smaller ready-to-copy file gives other projects a simple starting set of
+gel and lane fields. It uses the same JSON layout so a lab can extend its
+choices by editing the file.
 
 ### `tests/test_gel_notes.py`
 

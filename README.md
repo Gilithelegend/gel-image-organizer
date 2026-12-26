@@ -11,11 +11,12 @@ the folder name is shown as the project name. Put the Bio-Rad export files
 directly inside each project folder.
 
 Names have an account word, date (`YYYY-MM-DD`), time (`HHhMMmSSs`), an
-optional channel in parentheses, and a supported ending. Spaces and
-underscores can separate the account, date, and time. The account can be any
-word. Supported endings are `.jpg`, `.tif`, `.raw16.tif`, and `.scn`; the SCN
-file has no channel. Files with the same project, account, date, and time are
-grouped as one gel.
+optional channel with or without parentheses, and a supported ending. Spaces
+and underscores can separate the account, date, and time. Underscores inside
+channel names become spaces, including repeated underscores. The account can
+be any word. Supported endings are `.jpg`, `.tif`, `.raw16.tif`, and `.scn`;
+the SCN file has no channel. Files with the same project, account, date, and
+time are grouped as one gel.
 
 These example files belong to one gel:
 
@@ -24,6 +25,9 @@ AFEK 2026-12-23 15h29m01s(Fluorescein).jpg
 AFEK 2026-12-23 15h29m01s(Fluorescein).tif
 AFEK 2026-12-23 15h29m01s(Fluorescein).raw16.tif
 AFEK 2026-12-23 15h29m01s.scn
+AFEK_2026-12-22_14h00m58sFluorescein.jpg
+AFEK_2026-11-23_16h21m57sEthidium_Bromide.jpg
+AFEK_2026-11-24_16h36m35sSYBR___Gold.jpg
 ```
 
 Example folder layout:
@@ -44,33 +48,55 @@ unrecognized-files page. Notes JSON files are not listed as unrecognized.
 
 ## What the app shows
 
-The main page shows one row per gel, with a JPEG preview when present, its
-title, project, date, time, channel, and whether notes have been saved. The
-title links to the gel page; gels without a title link as "(no title)". The
-project name is plain text. Filter by project and sort by date (newest first by
-default) or project. A gel without a JPEG says "no preview".
+The main page shows preview, display name, project, date, channel, experiment
+type, and annotation status. The display name links to the gel page; before a
+gel is annotated, its scanner time is the link text. The project is plain
+text. Search display names, minicircle names, and saved notes. Filter by
+project, date, experiment type, and minicircle.
 
-Open a gel to see its preview on the left, its other filenames, and the notes
-form on the right. The first form field is a title, such as "LacI looping,
-buffer test 1". The form also includes gel type, gel percentage, buffer, stain
-or dye, lanes (one line per lane, including the ladder), expected band size,
-result (worked / did not work / unclear), brightness or crop changes, and free
-notes. All notes, including the title, are saved in a JSON file named after the
-gel in its project folder, for example:
+Open a gel to see scan date, time, and imaging channel from its filename. The
+gel-level fields describe experiment type, gel and run conditions, stain,
+lane count, loading dye, ladder, quality flags, post-run work, notebook page,
+conclusion, next step, and lane-label positions. A lane table provides a row
+for every lane and shows the fields selected by the experiment type, including
+sample identity, enzyme, dilution, time, replicate, and exclusion details.
+Linked scans can point to other gels in the same project. Export all
+annotations from the list page to a CSV with one row per lane and the original
+filenames.
+
+## Project settings
+
+Each project folder can have one `gel_settings.json` file. On the project
+settings page, choose a starter file from `settings_templates/`; the app
+copies it into the project. `s1_minicircle.json` contains the S1 minicircle
+choices and lane-field mapping, while `generic.json` is a smaller starting
+point.
+
+Settings are ordinary JSON. The `gel_fields` and `lane_fields` lists describe
+the form fields; a field's `type` controls whether it is text, a number,
+dropdown, checkbox list, or text area. Add or edit an item in an `options`
+array to change a dropdown choice. `lane_fields_by_experiment` lists the lane
+field names shown for each experiment type. The `band_names` section is
+reserved for the later band-annotation phase. Every dropdown includes an
+"other" item and a text box for an unlisted value.
+
+Notes remain in one JSON file per gel in its project folder, for example:
 
 ```text
 Project A/AFEK 2026-12-23 15h29m01s.json
 ```
 
-Saved notes are loaded when the gel is opened again.
+Existing notes JSON files are still loaded. An older title is carried into the
+Details part of the display name when the gel is opened with project settings.
 
 ## Safety and scope
 
-The app only creates or updates the per-gel JSON notes file. It never renames,
-moves, edits, or deletes image files, and it does not follow symlinked project
-folders or image files. The app runs locally and does not upload lab data.
-Drawing on images, automatic band detection, user accounts, a database, and
-online hosting are not included.
+The app only creates or updates its per-gel JSON notes and per-project JSON
+settings; CSV export is sent as a download. It never renames, moves, edits, or
+deletes original image files, and it does not follow symlinked project folders
+or image files. The app runs locally and does not upload lab data. Drawing
+bands, automatic band detection, user accounts, a database, and online hosting
+are not included.
 
 The `sample_data/` folder contains tiny fake text placeholders with realistic
 filenames for tests and a quick demo; they are not real or viewable gel images.
