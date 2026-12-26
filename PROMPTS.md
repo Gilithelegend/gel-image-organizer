@@ -97,3 +97,21 @@ Step 3. A function that scans the main folder and groups files into gels
 Step 4. The Flask list page with filter and sort.
 Step 5. The gel page with the notes form, saving and loading the JSON.
 Step 6. Update the README so it matches what was built.
+
+## Follow-up request
+
+Change of plan: I am short on time. Do steps 3, 4, 5 and 6 now, one after
+the other, without waiting for "next".
+
+- After each step, run the tests and fix anything that fails.
+- Git: first commit only README.md and PROMPTS.md with the message
+  "Project proposal". Then commit step 2, and after that commit once per
+  step with a clear message. Push to GitHub at the end.
+- Keep the safety rule: never rename, move, change or delete image files.
+- Add this message to PROMPTS.md.
+- At the end, write a file called EXPLAIN.md. For every file and every
+  function, write 2 or 3 plain sentences on what it does and why it is
+  needed. Finish it with the exact macOS commands to install, run the
+  tests and start the app.
+- When everything is done, tell me the one command that starts the app
+  on my real gel folder.

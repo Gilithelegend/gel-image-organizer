@@ -1,0 +1,45 @@
+from pathlib import Path
+
+from gel_scanner import scan_gel_folder
+
+
+SAMPLE_DATA = Path(__file__).parent.parent / "sample_data"
+
+
+# Group each project's matching export files into gels.
+def test_scan_groups_files_by_project_and_gel():
+    gels, unrecognized = scan_gel_folder(SAMPLE_DATA)
+
+    assert len(gels) == 2
+    first_gel = next(gel for gel in gels if gel["project"] == "Project A")
+    assert first_gel["id"] == "Project A/AFEK 2026-12-23 15h29m01s"
+    assert first_gel["channel"] == "Fluorescein"
+    assert len(first_gel["files"]) == 4
+    assert first_gel["preview"] == (
+        "AFEK 2026-12-23 15h29m01s(Fluorescein).jpg"
+    )
+    assert unrecognized == [
+        {"project": "Project A", "filename": "notes.txt"}
+    ]
+
+
+# Keep a gel without a JPEG and detect its saved JSON notes file.
+def test_scan_handles_missing_preview_and_saved_notes():
+    gels, _ = scan_gel_folder(SAMPLE_DATA)
+    second_gel = next(gel for gel in gels if gel["project"] == "Project B")
+
+    assert second_gel["preview"] is None
+    assert second_gel["channel"] == ""
+    assert second_gel["has_notes"] is True
+
+
+# Report invalid main-folder paths instead of silently scanning nothing.
+def test_scan_rejects_missing_folder(tmp_path):
+    missing_folder = tmp_path / "missing"
+
+    try:
+        scan_gel_folder(missing_folder)
+    except FileNotFoundError as error:
+        assert str(missing_folder) in str(error)
+    else:
+        raise AssertionError("Expected FileNotFoundError")

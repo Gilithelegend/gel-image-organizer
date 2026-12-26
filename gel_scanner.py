@@ -1,0 +1,69 @@
+from pathlib import Path
+
+from filename_parser import parse_filename
+
+
+# Read project folders and group recognized files by project, account, date, and time.
+def scan_gel_folder(main_folder: Path) -> tuple[list[dict], list[dict[str, str]]]:
+    if not main_folder.exists():
+        raise FileNotFoundError(f"Folder does not exist: {main_folder}")
+    if not main_folder.is_dir():
+        raise NotADirectoryError(f"Not a folder: {main_folder}")
+
+    gels = {}
+    unrecognized_files = []
+
+    for project_folder in sorted(main_folder.iterdir()):
+        if not project_folder.is_dir():
+            continue
+
+        for file_path in sorted(project_folder.iterdir()):
+            if not file_path.is_file() or file_path.suffix.lower() == ".json":
+                continue
+
+            parts = parse_filename(file_path.name)
+            if parts is None:
+                unrecognized_files.append(
+                    {"project": project_folder.name, "filename": file_path.name}
+                )
+                continue
+
+            key = (
+                project_folder.name,
+                parts["account"],
+                parts["date"],
+                parts["time"],
+            )
+            if key not in gels:
+                gel_name = (
+                    f"{parts['account']} {parts['date']} {parts['time']}"
+                )
+                gels[key] = {
+                    "id": f"{project_folder.name}/{gel_name}",
+                    "project": project_folder.name,
+                    "account": parts["account"],
+                    "date": parts["date"],
+                    "time": parts["time"],
+                    "channel": "",
+                    "files": [],
+                    "preview": None,
+                    "notes_path": project_folder / f"{gel_name}.json",
+                    "project_path": project_folder,
+                    "has_notes": False,
+                }
+
+            gel = gels[key]
+            gel["files"].append(file_path.name)
+            if parts["channel"]:
+                channels = set(gel["channel"].split(", ")) if gel["channel"] else set()
+                channels.add(parts["channel"])
+                gel["channel"] = ", ".join(sorted(channels))
+            if parts["ending"].lower() == ".jpg":
+                gel["preview"] = file_path.name
+
+    gel_list = list(gels.values())
+    for gel in gel_list:
+        gel["files"].sort()
+        gel["has_notes"] = gel["notes_path"].is_file()
+
+    return gel_list, unrecognized_files
