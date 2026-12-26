@@ -43,6 +43,7 @@
             <thead>
                 <tr>
                     <th>Preview</th>
+                    <th>Title</th>
                     <th>Project</th>
                     <th>Date</th>
                     <th>Time</th>
@@ -63,8 +64,11 @@
                         </td>
                         <td>
                             <a href="{{ url_for('gel_detail', gel_id=gel.id) }}">
-                                {{ gel.project }}
+                                {{ gel.title or "(no title)" }}
                             </a>
+                        </td>
+                        <td>
+                            {{ gel.project }}
                         </td>
                         <td>{{ gel.date }}</td>
                         <td>{{ gel.time }}</td>

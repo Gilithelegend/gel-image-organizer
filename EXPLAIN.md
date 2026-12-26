@@ -1,6 +1,8 @@
 # How the project works
 
 This guide describes every project file and function in plain language.
+The gel notes form starts with a title that is saved in the per-gel JSON file.
+On the main list, the title links to the gel page and the project is plain text.
 
 ## Project and setup files
 
@@ -44,15 +46,21 @@ This function groups recognized files by project, account, date, and time, and r
 
 ### `gel_notes.py`
 
-This file contains the list of supported note fields and the allowed result choices. Its functions read and write only the JSON notes file for a gel.
+This file contains the list of supported note fields, including the gel title,
+and the allowed result choices. Its functions read and write only the JSON
+notes file for a gel.
 
 #### `load_notes(notes_path)`
 
-This function reads the JSON notes file and returns the saved text for each form field. If no notes file exists, it returns empty fields; it rejects invalid data and symlinked files.
+This function reads the JSON notes file and returns the saved text for each
+form field. If no notes file exists or an older file has no title, it returns
+empty values for missing fields; it rejects invalid data and symlinked files.
 
 #### `save_notes(notes_path, form_values)`
 
-This function saves only the allowed form fields as JSON and checks that the result is one of the supported choices. It refuses non-JSON paths and symlinked notes files to help protect image files.
+This function saves only the allowed form fields, including the title, as JSON
+and checks that the result is one of the supported choices. It refuses non-JSON
+paths and symlinked notes files to help protect image files.
 
 ### `app.py`
 
@@ -68,7 +76,9 @@ This function checks the input folder, creates the Flask app, and registers the 
 
 #### `gel_list()`
 
-This route displays the gels, applies a valid project filter, and sorts by project or by date. Date sorting is newest-first unless the user selects project sorting.
+This route displays the gels and their saved titles, applies a valid project
+filter, and sorts by project or by date. Date sorting is newest-first unless
+the user selects project sorting.
 
 #### `unrecognized_files()`
 
@@ -90,11 +100,15 @@ This function reads the main gel folder path from the command line and starts Fl
 
 ### `templates/index.html`
 
-This template displays the gel table, preview thumbnails, project filter, and sort menu. It shows “no preview” for a gel without a JPEG and links to each gel's notes page.
+This template displays the gel table, preview thumbnails, gel titles, project
+filter, and sort menu. The title links to the gel page, showing "(no title)"
+when empty, while project names are plain text.
 
 ### `templates/gel.html`
 
-This template places the gel preview and other filenames beside the notes form. It includes every requested field and displays save confirmation or validation errors.
+This template places the gel preview and other filenames beside the notes form.
+The title is the first form field, followed by the other notes fields, and the
+page displays save confirmation or validation errors.
 
 ### `templates/unrecognized.html`
 

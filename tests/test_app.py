@@ -22,6 +22,15 @@ def test_gel_list_shows_gels_and_default_sort():
     assert page.index("2026-12-24") < page.index("2026-12-23")
     assert "no preview" in page
     assert "Fluorescein" in page
+    assert page.index("<th>Preview</th>") < page.index("<th>Title</th>")
+    assert page.index("<th>Title</th>") < page.index("<th>Project</th>")
+    assert "(no title)" in page
+    normalized_page = " ".join(page.split())
+    assert (
+        '<a href="/gel/Project%20B/LAB%202026-12-24%2009h10m11s"> '
+        "(no title) </a>"
+    ) in normalized_page
+    assert "<td> Project B </td>" in normalized_page
 
 
 # Filter the gel list by project and sort it by project name.
@@ -72,6 +81,7 @@ def test_gel_page_saves_and_loads_notes(tmp_path):
     response = client.post(
         gel_url,
         data={
+            "title": "LacI looping, buffer test 1",
             "gel_type": "agarose",
             "gel_percentage": "1.5%",
             "buffer": "TAE",
@@ -86,6 +96,18 @@ def test_gel_page_saves_and_loads_notes(tmp_path):
 
     assert response.status_code == 302
     assert image_path.read_bytes() == b"sample image bytes"
-    assert (project_folder / "LAB 2026-12-25 10h11m12s.json").is_file()
+    notes_path = project_folder / "LAB 2026-12-25 10h11m12s.json"
+    assert notes_path.is_file()
+    assert b'"title": "LacI looping, buffer test 1"' in notes_path.read_bytes()
     saved_page = client.get(response.headers["Location"])
+    assert saved_page.data.index(b'name="title"') < saved_page.data.index(
+        b'name="gel_type"'
+    )
+    assert b'value="LacI looping, buffer test 1"' in saved_page.data
     assert b"Example notes" in saved_page.data
+    list_page = client.get("/")
+    normalized_list_page = b" ".join(list_page.data.split())
+    assert (
+        b'<a href="/gel/Project/LAB%202026-12-25%2010h11m12s"> '
+        b"LacI looping, buffer test 1 </a>"
+    ) in normalized_list_page

@@ -31,6 +31,11 @@ def create_app(main_folder: Path) -> Flask:
     @app.get("/")
     def gel_list():
         gels, _ = scan_gel_folder(app.config["MAIN_FOLDER"])
+        for gel in gels:
+            try:
+                gel["title"] = load_notes(gel["notes_path"])["title"]
+            except ValueError as error_message:
+                abort(500, description=str(error_message))
         projects = sorted({gel["project"] for gel in gels})
         selected_project = request.args.get("project", "")
         if selected_project not in projects:

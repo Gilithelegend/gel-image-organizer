@@ -44,17 +44,19 @@ unrecognized-files page. Notes JSON files are not listed as unrecognized.
 
 ## What the app shows
 
-The main page shows one row per gel, with a JPEG preview when present, project,
-date, time, channel, and whether notes have been saved. Filter by project and
-sort by date (newest first by default) or project. A gel without a JPEG says
-"no preview".
+The main page shows one row per gel, with a JPEG preview when present, its
+title, project, date, time, channel, and whether notes have been saved. The
+title links to the gel page; gels without a title link as "(no title)". The
+project name is plain text. Filter by project and sort by date (newest first by
+default) or project. A gel without a JPEG says "no preview".
 
 Open a gel to see its preview on the left, its other filenames, and the notes
-form on the right. The form includes gel type, gel percentage, buffer, stain
+form on the right. The first form field is a title, such as "LacI looping,
+buffer test 1". The form also includes gel type, gel percentage, buffer, stain
 or dye, lanes (one line per lane, including the ladder), expected band size,
 result (worked / did not work / unclear), brightness or crop changes, and free
-notes. Notes are saved in a JSON file named after the gel in its project
-folder, for example:
+notes. All notes, including the title, are saved in a JSON file named after the
+gel in its project folder, for example:
 
 ```text
 Project A/AFEK 2026-12-23 15h29m01s.json

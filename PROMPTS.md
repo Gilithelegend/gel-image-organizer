@@ -115,3 +115,16 @@ the other, without waiting for "next".
   tests and start the app.
 - When everything is done, tell me the one command that starts the app
   on my real gel folder.
+
+## Follow-up request: gel titles
+
+Add a "title" field to the notes of each gel.
+- It is the first field in the notes form on the gel page: a short name I
+  choose, for example "LacI looping, buffer test 1".
+- Save it in the same JSON notes file. Never rename any image file.
+- On the list page, add a "Title" column right after the preview and make
+  the title the link to the gel page. If a gel has no title yet, show
+  "(no title)" as the link.
+- Show the Project column as plain text, not a link.
+- Add or update the tests and run them. Update README.md and EXPLAIN.md.
+- Add this message to PROMPTS.md. Then commit and push.

@@ -4,6 +4,7 @@ from pathlib import Path
 
 
 NOTE_FIELDS = (
+    "title",
     "gel_type",
     "gel_percentage",
     "buffer",

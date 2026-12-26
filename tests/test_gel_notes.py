@@ -9,6 +9,7 @@ from gel_notes import NOTE_FIELDS, load_notes, save_notes
 # Return one realistic set of notes for file and route tests.
 def example_notes():
     return {
+        "title": "LacI looping, buffer test 1",
         "gel_type": "agarose",
         "gel_percentage": "1.5%",
         "buffer": "TAE",
@@ -26,6 +27,17 @@ def test_load_missing_notes_returns_empty_fields(tmp_path):
     notes_path = tmp_path / "gel.json"
 
     assert load_notes(notes_path) == {field: "" for field in NOTE_FIELDS}
+
+
+# Treat notes saved before titles were introduced as having an empty title.
+def test_load_legacy_notes_without_title(tmp_path):
+    notes_path = tmp_path / "gel.json"
+    notes_path.write_text(json.dumps({"gel_type": "agarose"}), encoding="utf-8")
+
+    notes = load_notes(notes_path)
+
+    assert notes["title"] == ""
+    assert notes["gel_type"] == "agarose"
 
 
 # Save and reload all supported notes as JSON.

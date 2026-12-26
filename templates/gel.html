@@ -46,6 +46,9 @@
                 <p role="alert">{{ error }}</p>
             {% endif %}
             <form method="post">
+                <label for="title">Title</label>
+                <input id="title" name="title" value="{{ notes.title }}">
+
                 <label for="gel_type">Gel type</label>
                 <input id="gel_type" name="gel_type" value="{{ notes.gel_type }}">
 
