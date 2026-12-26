@@ -3,6 +3,20 @@ import re
 from pathlib import Path
 
 
+# Split, lowercase, and validate one or more tags from a text box.
+def parse_tags(value: str) -> list[str]:
+    tags = []
+    for item in value.replace(",", " ").split():
+        tag = item.lstrip("#").casefold()
+        if not tag or not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", tag):
+            raise ValueError(
+                "Tags must be words with letters, numbers, hyphens, or underscores."
+            )
+        if tag not in tags:
+            tags.append(tag)
+    return tags
+
+
 # Build empty gel-level values from the project's field definitions.
 def empty_gel_values(settings: dict | None) -> dict:
     values = {}
@@ -49,15 +63,19 @@ def load_annotation(notes_path: Path, settings: dict | None = None) -> dict:
         annotation["lanes"] = []
     gel_values = annotation.get("gel", {})
     lanes = annotation.get("lanes", [])
-    linked_scans = annotation.get("linked_scans", [])
     if (
         not isinstance(gel_values, dict)
         or not isinstance(lanes, list)
         or not all(isinstance(lane, dict) for lane in lanes)
-        or not isinstance(linked_scans, list)
-        or not all(isinstance(item, dict) for item in linked_scans)
     ):
         raise ValueError("Gel annotations and lanes must have valid JSON shapes.")
+    annotation.pop("linked_scans", None)
+    saved_tags = annotation.get("tags", [])
+    if not isinstance(saved_tags, list) or not all(
+        isinstance(tag, str) for tag in saved_tags
+    ):
+        raise ValueError("Saved tags must be a list of words.")
+    annotation["tags"] = parse_tags(" ".join(saved_tags))
     saved_title = annotation.get("title", "")
     if not isinstance(saved_title, str):
         raise ValueError("The saved title must be text.")
@@ -85,8 +103,32 @@ def load_annotation(notes_path: Path, settings: dict | None = None) -> dict:
     annotation["title"] = saved_title
     annotation["gel"] = merged_gel_values
     annotation["lanes"] = resize_lanes(lanes, lane_count)
-    annotation["linked_scans"] = linked_scans
     return annotation
+
+
+# Add one tag to a notes JSON file without changing its other saved values.
+def add_tag_to_notes(notes_path: Path, tag: str) -> None:
+    if notes_path.suffix.lower() != ".json":
+        raise ValueError("Tags must be stored in a JSON notes file.")
+    if notes_path.is_symlink():
+        raise ValueError("Refusing to write through a symlink.")
+    if notes_path.exists():
+        with notes_path.open(encoding="utf-8") as notes_file:
+            annotation = json.load(notes_file)
+        if not isinstance(annotation, dict):
+            raise ValueError("The annotations file must contain a JSON object.")
+    else:
+        annotation = {}
+    saved_tags = annotation.get("tags", [])
+    if not isinstance(saved_tags, list) or not all(
+        isinstance(item, str) for item in saved_tags
+    ):
+        raise ValueError("Saved tags must be a list of words.")
+    tags = parse_tags(" ".join(saved_tags))
+    if tag not in tags:
+        tags.append(tag)
+    annotation["tags"] = tags
+    save_annotation(notes_path, annotation)
 
 
 # Save structured annotations only to the gel's own JSON notes file.
@@ -133,7 +175,7 @@ def make_display_name(
     legacy_notes = any(
         value not in ("", None, [])
         for key, value in annotation.items()
-        if key not in {"title", "gel", "lanes", "linked_scans"}
+        if key not in {"title", "gel", "lanes"}
     )
     annotated = bool(
         details
@@ -196,12 +238,12 @@ def make_export_rows(
                     or name in configured_lane_fields
                 )
         legacy_field_names.update(
-            key for key in annotation if key not in {"gel", "lanes", "linked_scans"}
+            key for key in annotation if key not in {"gel", "lanes", "tags"}
         )
 
     fixed_fields = [
         "display_name", "project", "date", "time", "channel", "experiment_type",
-        "original_files", "linked_scans", "lane_number",
+        "original_files", "tags", "lane_number",
     ]
     headers = (
         fixed_fields
@@ -236,7 +278,9 @@ def make_export_rows(
                     for filename in gel["files"]
                     if filename != gel.get("annotated_preview")
                 ),
-                "linked_scans": annotation.get("linked_scans", []),
+                "tags": "; ".join(
+                    f"#{tag}" for tag in annotation.get("tags", [])
+                ),
                 "lane_number": lane_number,
             }
             row.update(
@@ -246,7 +290,7 @@ def make_export_rows(
                 {
                     f"legacy_{name}": value
                     for name, value in annotation.items()
-                    if name not in {"gel", "lanes", "linked_scans"}
+                    if name not in {"gel", "lanes", "tags"}
                 }
             )
             row.update(

@@ -128,7 +128,17 @@ configured lane counts.
 This function reads the per-gel JSON, merges configured defaults, and ensures
 there is one lane record per lane. It preserves prior note keys and carries an
 older title into the Details field, while the gel page keeps other legacy
-notes visible in a Previous notes section.
+notes visible in a Previous notes section. Old linked-scan data is ignored.
+
+#### `parse_tags(value)`
+
+This function splits tags on spaces or commas, removes leading `#` signs,
+converts them to lowercase, and rejects invalid tag names.
+
+#### `add_tag_to_notes(notes_path, tag)`
+
+This function adds one tag to a notes JSON file without changing its other
+saved values. The list page uses it for the multi-gel tag action.
 
 #### `save_annotation(notes_path, annotation)`
 
@@ -152,13 +162,13 @@ look annotated.
 This function turns the display name and saved annotation into case-insensitive
 search text. The list page uses it for names, minicircles, and notes.
 
-#### `make_export_rows(gels)`
+#### `make_export_rows(gels, settings_by_project)`
 
 This function repeats gel-level information and original filenames into one
-CSV row per lane. For projects with settings, it includes only lane fields
-still configured there; older saved lane values remain in the notes JSON but
-do not create removed CSV columns. Projects without settings keep exporting
-their saved lane keys.
+CSV row per lane and includes a tags column. For projects with settings, it
+includes only lane fields still configured there; older saved lane values
+remain in the notes JSON but do not create removed CSV columns. Projects
+without settings keep exporting their saved lane keys.
 
 ### `gel_image.py`
 
@@ -243,7 +253,12 @@ This function checks the input folder, creates the Flask app, and registers the 
 #### `gel_list()`
 
 This route displays the gels and supports search plus project, date, experiment
-type, and minicircle filters. It sorts by project or newest date and time.
+type, minicircle, and tag filters. It sorts by project or newest date and time.
+
+#### `add_tag_to_selected()`
+
+This route validates selected gel IDs and adds one normalized tag to each
+notes file, preserving the other saved values.
 
 #### `project_settings(project)`
 
@@ -288,8 +303,8 @@ filename as a path.
 
 #### `gel_detail(gel_id)`
 
-This route shows automatic scan information, gel-level fields, linked scans,
-and the configured lane table. When submitted, it validates and saves all
+This route shows automatic scan information, gel-level fields, project tags,
+and the configured lane table. When submitted, it validates and saves the
 annotation data in the existing JSON notes file.
 
 #### `main()`
@@ -301,15 +316,16 @@ This function reads the main gel folder path from the command line and starts Fl
 ### `templates/index.html`
 
 This template displays preview, display name, project, date, channel,
-experiment type, and annotation status. It also provides search, filters,
-project setup links, and the CSV export action.
+experiment type, tags, and annotation status. It also provides search,
+filters, multi-gel tag checkboxes, project setup links, and the CSV export
+action.
 
 ### `templates/gel.html`
 
 This template shows the original preview and files beside the structured
 annotation form and any existing annotated copy. It renders configured gel
-fields, linked scans, lane editing shortcuts, and one settings-driven row per
-lane.
+fields, project tag buttons, lane editing shortcuts, and one settings-driven
+row per lane.
 
 ### `templates/project.html`
 
@@ -326,9 +342,15 @@ controls.
 
 ### `static/annotations.js`
 
-This small JavaScript file shows "other" text boxes, saves added settings
-choices, fills a series of lane values, and copies selected lane ranges. The
-comments explain each browser action in simple terms.
+This small JavaScript file shows "other" text boxes, adds project tags to the
+tag box, saves added settings choices, fills a series of lane values, and
+copies selected lane ranges. The comments explain each browser action in
+simple terms.
+
+#### `addTag(button)`
+
+This function adds a clicked project tag button to the gel's Tags box if it is
+not already there.
 
 #### `updateOtherInput(select)`
 

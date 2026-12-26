@@ -327,3 +327,74 @@ Also:
 - The CSV export should no longer have columns for the removed fields.
 - Annotations I already saved must still load.
 Update the tests, README.md, EXPLAIN.md and PROMPTS.md, then commit and push.
+
+## Follow-up: make annotation faster
+
+The annotation form is too slow and confusing to fill in. Make the changes
+below. Keep the code simple, with a short comment above each function, and
+keep all saved annotations loading. Never change, rename, move or delete
+image files.
+
+Do the three parts in order. After each part run all tests, fix failures,
+then commit. Push at the end. Update README.md, EXPLAIN.md and PROMPTS.md.
+
+==================================================
+PART A: remove linked scans, add tags
+==================================================
+Remove the "Linked scans" feature completely: the section on the gel page,
+its field in the settings, and its columns in the CSV export. Old notes
+files that still contain linked scans must still load; that data is simply
+ignored.
+
+Add tags instead:
+1. Gel page: a "Tags" box where I type tags separated by spaces or commas,
+   with or without "#", for example: #kinetics #rescan best-gel.
+   Store them in the gel's JSON as a list of lowercase words without "#".
+2. Under the box, show the tags already used in this project as buttons.
+   Clicking one adds it to the box.
+3. List page:
+   - a "Tags" column that shows each gel's tags as #tag
+   - clicking a tag filters the list to gels with that tag
+   - a tag filter next to the other filters
+   - the search box also matches tags
+4. Tag several gels at once: a tick box on each row of the list page, a
+   text box "add tag to selected gels" and a button. It adds the tag to
+   every ticked gel and changes nothing else in their notes.
+5. CSV export: a "tags" column.
+
+==================================================
+PART B: fill lanes faster
+==================================================
+1. "All lanes" row: one row at the top of the lane table. When I pick a
+   value in it, that value is put into every lane for that field. I can
+   still change single lanes afterwards.
+2. Copy lane block: the two ranges no longer have to be the same size. If
+   the target range is longer than the source, repeat the source lanes in
+   order until the target is full. Copying lane 2 onto lanes 3 to 10 fills
+   all eight lanes with lane 2. Copying lanes 1 to 2 onto lanes 3 to 8
+   gives 1, 2, 1, 2, 1, 2. When the input is not valid, show a message
+   that says what is wrong, not just "invalid".
+3. Fill series: if I type one value, put it in all the selected lanes.
+
+==================================================
+PART C: fill gels faster, and less clutter
+==================================================
+1. Start from another gel: on the gel page, a dropdown of the gels in this
+   project that are already annotated, and a button "Copy annotation from
+   this gel". It copies the gel-level fields, the lanes and the tags into
+   the form. Nothing is saved until I click Save.
+2. Project defaults: let gel_settings.json hold a default value for any
+   gel-level or lane-level field, and pre-fill it on a gel that has no
+   annotation yet. Add a button "Save these gel values as project
+   defaults" on the gel page.
+3. Less clutter:
+   - Put "Other..." and "Add new option..." inside each dropdown as its
+     last two choices, and remove the separate text and button from every
+     cell. Show the text box only after "Other..." is chosen.
+   - Fold "First / last lane position" into a section that is closed until
+     I click it.
+   - Lay the gel page out in three numbered parts: 1. Gel, 2. Lanes,
+     3. Picture.
+
+When everything is done, tell me what changed in plain words and remind me
+of the command that starts the app.

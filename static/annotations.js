@@ -4,6 +4,17 @@ function updateOtherInput(select) {
     input.classList.toggle("visible", select.value === "__other__");
 }
 
+// Add a project tag button's value to the tag box only once.
+function addTag(button) {
+    const input = document.getElementById("tags");
+    const currentTags = input.value.replaceAll(",", " ").split(/\s+/)
+        .map(tag => tag.replace(/^#+/, "").toLowerCase())
+        .filter(Boolean);
+    if (!currentTags.includes(button.dataset.tag)) {
+        input.value = [...currentTags, `#${button.dataset.tag}`].join(" ");
+    }
+}
+
 // Add one new dropdown choice to the project's JSON settings file.
 async function addOption(button) {
     const option = window.prompt("New dropdown option:");
@@ -138,6 +149,8 @@ document.querySelectorAll("select[data-other-input]").forEach(select => {
     updateOtherInput(select);
     select.addEventListener("change", () => updateOtherInput(select));
 });
+document.querySelectorAll(".tag-choice")
+    .forEach(button => button.addEventListener("click", () => addTag(button)));
 document.querySelectorAll(".add-option")
     .forEach(button => button.addEventListener("click", () => addOption(button)));
 document.getElementById("fill-series")

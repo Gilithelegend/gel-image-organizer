@@ -6,7 +6,6 @@
     "first_lane_position": 8,
     "last_lane_position": 92
   },
-  "linked_scan_types": ["same gel rescanned", "second gel of the same experiment"],
   "gel_fields": [
     {"name": "details", "label": "Details", "type": "text"},
     {"name": "experiment_type", "label": "Experiment type", "type": "select", "options": ["other"]},

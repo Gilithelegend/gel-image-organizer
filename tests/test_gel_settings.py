@@ -1,7 +1,12 @@
 import json
 from pathlib import Path
 
-from gel_annotations import load_annotation, make_display_name, make_export_rows
+from gel_annotations import (
+    load_annotation,
+    make_display_name,
+    make_export_rows,
+    parse_tags,
+)
 from gel_settings import (
     add_dropdown_option,
     copy_settings_template,
@@ -23,6 +28,7 @@ def test_copy_project_settings_template(tmp_path):
     settings = load_settings(settings_path)
     assert "library PCR check" in settings["experiment_types"]
     assert settings["defaults"]["thickness_mm"] == 1
+    assert "linked_scan_types" not in settings
     empty_annotation = load_annotation(tmp_path / "new-gel.json", settings)
     assert make_display_name(
         {"date": "2026-11-19", "time": "16h32m34s"},
@@ -56,6 +62,15 @@ def test_load_annotation_preserves_legacy_title(tmp_path):
         {"date": "2026-11-19", "time": "16h32m34s"}, annotation, settings
     ) == ("2026-11-19_LacI-looping_1632", True)
     assert len(annotation["lanes"]) == 10
+
+
+# Normalize the supported space- and comma-separated tag format.
+def test_parse_tags():
+    assert parse_tags("#Kinetics, #rescan best-gel kinetics") == [
+        "kinetics",
+        "rescan",
+        "best-gel",
+    ]
 
 
 # Keep old lane values in notes, but export only fields still configured.

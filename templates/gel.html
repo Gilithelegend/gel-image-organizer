@@ -53,7 +53,7 @@
             <details>
                 <summary>Previous notes</summary>
                 {% for key, value in annotation.items() %}
-                    {% if key not in ["title", "gel", "lanes", "linked_scans"] %}
+                    {% if key not in ["title", "gel", "lanes", "tags"] %}
                         <p><strong>{{ key }}</strong>: {{ value | tojson }}</p>
                     {% endif %}
                 {% else %}
@@ -73,25 +73,18 @@
                     </div>
                 {% endfor %}
 
-                <h3>Linked scans in {{ gel.project }}</h3>
-                {% for other in other_gels %}
-                    <label>
-                        <input type="checkbox" name="linked_scans"
-                               value="{{ other.id }}"
-                               {% if other.id in saved_links %}checked{% endif %}>
-                        {{ other.date }} {{ other.time }}
-                    </label>
-                    <select name="link_type_{{ other.id }}">
-                        {% for relation in settings.linked_scan_types %}
-                            <option value="{{ relation }}"
-                                {% if saved_links.get(other.id) == relation %}selected{% endif %}>
-                                {{ relation }}
-                            </option>
+                <h3>Tags</h3>
+                <label for="tags">Tags separated by spaces or commas</label>
+                <input id="tags" name="tags" value="{{ annotation.tags | join(' ') }}"
+                       placeholder="#kinetics #rescan best-gel">
+                {% if project_tags %}
+                    <p>Used in this project:
+                        {% for tag in project_tags %}
+                            <button type="button" class="tag-choice"
+                                    data-tag="{{ tag }}">#{{ tag }}</button>
                         {% endfor %}
-                    </select>
-                {% else %}
-                    <p>No other gels in this project.</p>
-                {% endfor %}
+                    </p>
+                {% endif %}
 
                 <h3>Lane annotations</h3>
                 <div class="lane-tools">

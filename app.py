@@ -18,10 +18,12 @@ from flask import (
 )
 
 from gel_annotations import (
+    add_tag_to_notes,
     annotation_search_text,
     load_annotation,
     make_display_name,
     make_export_rows,
+    parse_tags,
     resize_lanes,
     save_annotation,
 )
@@ -94,21 +96,27 @@ def gel_page_values(gel: dict, settings: dict) -> dict:
         for name in lane_field_names
         if name in fields_by_name
     ]
-    other_gels = [
+    project_gels = [
         item
         for item in scan_gel_folder(gel["project_path"].parent)[0]
-        if item["project"] == gel["project"] and item["id"] != gel["id"]
+        if item["project"] == gel["project"]
     ]
+    other_gels = []
+    project_tags = set(annotation.get("tags", []))
+    for item in project_gels:
+        other_annotation = load_annotation(item["notes_path"], settings)
+        name, annotated = make_display_name(item, other_annotation, settings)
+        item.update(display_name=name, annotated=annotated)
+        project_tags.update(other_annotation["tags"])
+        if item["id"] != gel["id"] and annotated:
+            other_gels.append(item)
     return {
         "gel_fields": settings["gel_fields"],
         "lane_fields": lane_fields,
         "lanes": annotation["lanes"],
         "other_gels": other_gels,
+        "project_tags": sorted(project_tags),
         "settings": settings,
-        "saved_links": {
-            item.get("gel_id"): item.get("relationship", "")
-            for item in annotation.get("linked_scans", [])
-        },
     }
 
 
@@ -147,7 +155,7 @@ def read_field_value(field: dict, form, field_name: str):
 
 # Save the gel-level and visible lane fields submitted from the annotation form.
 def read_annotation_form(
-    form, annotation: dict, settings: dict, valid_gel_ids: set[str]
+    form, annotation: dict, settings: dict
 ) -> dict:
     gel_values = dict(annotation["gel"])
     for field in settings["gel_fields"]:
@@ -183,38 +191,16 @@ def read_annotation_form(
                     field, form, f"lane_{index}_{name}"
                 )
 
-    linked_gels = form.getlist("linked_scans")
-    if set(linked_gels) - valid_gel_ids:
-        raise ValueError("Choose only gels from this project for linked scans.")
-    linked_scans = []
-    for gel_id in linked_gels:
-        relationship = form.get(f"link_type_{gel_id}", "")
-        if relationship not in settings["linked_scan_types"]:
-            raise ValueError("Choose a valid linked-scan relationship.")
-        linked_scans.append({"gel_id": gel_id, "relationship": relationship})
-
     annotation["gel"] = gel_values
     annotation["lanes"] = lanes
-    annotation["linked_scans"] = linked_scans
+    annotation["tags"] = parse_tags(form.get("tags", ""))
     annotation["title"] = gel_values.get("details", annotation.get("title", ""))
     return annotation
 
 
-# Collect valid other gels and apply the submitted structured fields.
-def update_annotation_from_form(
-    gel: dict, form, annotation: dict, settings: dict
-) -> dict:
-    project_gels = [
-        item
-        for item in scan_gel_folder(gel["project_path"].parent)[0]
-        if item["project"] == gel["project"] and item["id"] != gel["id"]
-    ]
-    return read_annotation_form(
-        form,
-        annotation,
-        settings,
-        {item["id"] for item in project_gels},
-    )
+# Read the submitted structured fields from the gel form.
+def update_annotation_from_form(form, annotation: dict, settings: dict) -> dict:
+    return read_annotation_form(form, annotation, settings)
 
 
 # Build the fixed output path for the app-owned annotated PNG.
@@ -245,7 +231,15 @@ def create_app(main_folder: Path) -> Flask:
         selected_date = request.args.get("date", "")
         selected_experiment = request.args.get("experiment_type", "")
         selected_minicircle = request.args.get("minicircle", "")
+        selected_tag = request.args.get("tag", "").casefold()
         search = request.args.get("search", "").strip()
+        tags = sorted(
+            {
+                tag
+                for gel in gels
+                for tag in gel["annotation"].get("tags", [])
+            }
+        )
         if selected_project:
             gels = [gel for gel in gels if gel["project"] == selected_project]
         if selected_date:
@@ -262,6 +256,11 @@ def create_app(main_folder: Path) -> Flask:
                     lane.get("minicircle") == selected_minicircle
                     for lane in gel["annotation"]["lanes"]
                 )
+            ]
+        if selected_tag:
+            gels = [
+                gel for gel in gels
+                if selected_tag in gel["annotation"].get("tags", [])
             ]
         if search:
             gels = [
@@ -307,9 +306,11 @@ def create_app(main_folder: Path) -> Flask:
             selected_date=selected_date,
             selected_experiment=selected_experiment,
             selected_minicircle=selected_minicircle,
+            selected_tag=selected_tag,
             search=search,
             experiment_types=experiment_types,
             minicircles=minicircles,
+            tags=tags,
             sort_order=sort_order,
         )
 
@@ -369,6 +370,27 @@ def create_app(main_folder: Path) -> Flask:
         except (ValueError, FileNotFoundError) as error_message:
             abort(400, description=str(error_message))
         return jsonify({"ok": True, "option": option.strip()})
+
+    # Add one tag to selected gel notes without replacing their other data.
+    @app.post("/tags/bulk")
+    def add_tag_to_selected():
+        gel_ids = list(dict.fromkeys(request.form.getlist("gel_ids")))
+        if not gel_ids:
+            abort(400, description="Select at least one gel.")
+        try:
+            tags = parse_tags(request.form.get("tag", ""))
+            if len(tags) != 1:
+                raise ValueError("Enter exactly one tag.")
+            gels, _ = scan_gel_folder(app.config["MAIN_FOLDER"])
+            gels_by_id = {gel["id"]: gel for gel in gels}
+            unknown_ids = set(gel_ids) - set(gels_by_id)
+            if unknown_ids:
+                abort(400, description="One or more selected gels were not found.")
+            for gel_id in gel_ids:
+                add_tag_to_notes(gels_by_id[gel_id]["notes_path"], tags[0])
+        except (OSError, ValueError) as error_message:
+            abort(400, description=str(error_message))
+        return redirect(url_for("gel_list", tag=tags[0]))
 
     # List one row per lane and download all annotation data as CSV.
     @app.get("/export.csv")
@@ -432,7 +454,7 @@ def create_app(main_folder: Path) -> Flask:
             settings = load_settings(settings_path)
             annotation = load_annotation(gel["notes_path"], settings)
             annotation = update_annotation_from_form(
-                gel, request.form, annotation, settings
+                request.form, annotation, settings
             )
             save_annotation(gel["notes_path"], annotation)
             display_name = make_display_name(gel, annotation, settings)[0]
@@ -490,7 +512,7 @@ def create_app(main_folder: Path) -> Flask:
         if request.method == "POST":
             try:
                 annotation = update_annotation_from_form(
-                    gel, request.form, annotation, settings
+                    request.form, annotation, settings
                 )
                 save_annotation(gel["notes_path"], annotation)
             except ValueError as error_message:

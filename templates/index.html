@@ -26,7 +26,7 @@
     <form method="get" action="{{ url_for('gel_list') }}">
         <label for="search">Search:</label>
         <input id="search" name="search" value="{{ search }}"
-               placeholder="Display name, minicircle, notes">
+               placeholder="Display name, minicircle, notes, tags">
         <label for="project">Project:</label>
         <select id="project" name="project">
             <option value="">All projects</option>
@@ -59,6 +59,16 @@
                 </option>
             {% endfor %}
         </select>
+        <label for="tag">Tag:</label>
+        <select id="tag" name="tag">
+            <option value="">All tags</option>
+            {% for item in tags %}
+                <option value="{{ item }}"
+                    {% if item == selected_tag %}selected{% endif %}>
+                    #{{ item }}
+                </option>
+            {% endfor %}
+        </select>
         <label for="sort">Sort:</label>
         <select id="sort" name="sort">
             <option value="date" {% if sort_order == "date" %}selected{% endif %}>
@@ -72,43 +82,62 @@
     </form>
 
     {% if gels %}
-        <table>
-            <thead>
-                <tr>
-                    <th>Preview</th>
-                    <th>Display name</th>
-                    <th>Project</th>
-                    <th>Date</th>
-                    <th>Channel</th>
-                    <th>Experiment type</th>
-                    <th>Annotated</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for gel in gels %}
+        <form method="post" action="{{ url_for('add_tag_to_selected') }}">
+            <table>
+                <thead>
                     <tr>
-                        <td>
-                            {% if gel.preview %}
-                                <img src="{{ url_for('gel_image', gel_id=gel.id) }}"
-                                     alt="Gel preview">
-                            {% else %}
-                                no preview
-                            {% endif %}
-                        </td>
-                        <td>
-                            <a href="{{ url_for('gel_detail', gel_id=gel.id) }}">
-                                {{ gel.display_name }}
-                            </a>
-                        </td>
-                        <td>{{ gel.project }}</td>
-                        <td>{{ gel.date }}</td>
-                        <td>{{ gel.channel or "—" }}</td>
-                        <td>{{ gel.experiment_type or "—" }}</td>
-                        <td>{{ "yes" if gel.annotated else "no" }}</td>
+                        <th>Select</th>
+                        <th>Preview</th>
+                        <th>Display name</th>
+                        <th>Project</th>
+                        <th>Date</th>
+                        <th>Channel</th>
+                        <th>Experiment type</th>
+                        <th>Tags</th>
+                        <th>Annotated</th>
                     </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    {% for gel in gels %}
+                        <tr>
+                            <td>
+                                <input type="checkbox" name="gel_ids"
+                                       value="{{ gel.id }}"
+                                       aria-label="Select {{ gel.display_name }}">
+                            </td>
+                            <td>
+                                {% if gel.preview %}
+                                    <img src="{{ url_for('gel_image', gel_id=gel.id) }}"
+                                         alt="Gel preview">
+                                {% else %}
+                                    no preview
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a href="{{ url_for('gel_detail', gel_id=gel.id) }}">
+                                    {{ gel.display_name }}
+                                </a>
+                            </td>
+                            <td>{{ gel.project }}</td>
+                            <td>{{ gel.date }}</td>
+                            <td>{{ gel.channel or "—" }}</td>
+                            <td>{{ gel.experiment_type or "—" }}</td>
+                            <td>
+                                {% for tag in gel.annotation.tags %}
+                                    <a href="{{ url_for('gel_list', tag=tag) }}">#{{ tag }}</a>{% if not loop.last %} {% endif %}
+                                {% else %}
+                                    —
+                                {% endfor %}
+                            </td>
+                            <td>{{ "yes" if gel.annotated else "no" }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            <label for="bulk-tag">Add tag to selected gels:</label>
+            <input id="bulk-tag" name="tag" placeholder="tag-name" required>
+            <button type="submit">Add tag</button>
+        </form>
     {% else %}
         <p>No gels found.</p>
     {% endif %}

@@ -49,10 +49,11 @@ unrecognized-files page. Notes JSON files are not listed as unrecognized.
 ## What the app shows
 
 The main page shows preview, display name, project, date, channel, experiment
-type, and annotation status. The display name links to the gel page; before a
-gel is annotated, its scanner time is the link text. The project is plain
-text. Search display names, minicircle names, and saved notes. Filter by
-project, date, experiment type, and minicircle.
+type, tags, and annotation status. The display name links to the gel page;
+before a gel is annotated, its scanner time is the link text. The project is
+plain text. Search display names, minicircle names, saved notes, and tags.
+Filter by project, date, experiment type, minicircle, and tag. Click a tag to
+show gels with that tag.
 
 Open a gel to see scan date, time, and imaging channel from its filename. The
 gel-level fields describe experiment type, gel and run conditions, stain,
@@ -62,10 +63,14 @@ for every lane and shows the fields selected by the experiment type, including
 sample identity, enzyme, dilution, and time. The S1 minicircle template does
 not include Prep batch, S1 stock, Replicate, Exclude from analysis, or
 Exclusion reason; values saved in older notes remain loadable but are not
-included in CSV exports.
-Linked scans can point to other gels in the same project. Export all
-annotations from the list page to a CSV with one row per lane and the original
-filenames.
+included in CSV exports. The Tags box accepts space- or comma-separated words,
+with or without `#`; saved tags are lowercase and omit `#`. Click a project
+tag button to add it. The list also lets you add one tag to several selected
+gels without changing their other notes.
+
+Export all annotations from the list page to a CSV with one row per lane, the
+original filenames, and tags. Older notes that contain linked scans still
+load, but the linked-scan data is ignored.
 
 On the gel page, select lane rows and fill a field with comma-separated
 values, or copy one lane range onto another. The editable "Add option" controls

@@ -16,12 +16,6 @@ def validate_settings(settings: object) -> dict:
         raise ValueError("Settings must include lane fields by experiment.")
     if not isinstance(settings.get("defaults"), dict):
         raise ValueError("Settings must include defaults.")
-    if not isinstance(settings.get("linked_scan_types"), list):
-        raise ValueError("Settings must include linked-scan relationship choices.")
-    if not all(
-        isinstance(item, str) for item in settings["linked_scan_types"]
-    ):
-        raise ValueError("Linked-scan relationships must be text choices.")
     if not isinstance(settings.get("band_names"), dict):
         raise ValueError("Settings must include band-name lists.")
     if not all(isinstance(item, str) for item in settings["experiment_types"]):
