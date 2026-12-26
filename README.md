@@ -145,8 +145,9 @@ prefill the form; this does not save until you click Save. "Save these gel
 values as project defaults" stores the current gel fields and the first lane's
 values in the project settings, then pre-fills new gels. The gel page is
 organized into Gel, Lanes, and Picture sections. First/last lane positions
-are in a collapsed section. Dropdowns end with "Other..." and "Add new
-option..."; the extra text box appears only for Other. The S1 template places
+are shown beside "Make annotated image" in the fixed save bar, with a hint for
+adjusting them. Dropdowns end with "Other..." and "Add new option..."; the
+extra text box appears only for Other. The S1 template places
 Minicircle label just after Minicircle for experiments that show Minicircle.
 Its choices are `unlabeled` and `fluorescein-labeled`.
 
@@ -159,10 +160,12 @@ a preview.
 The "Make annotated image" button uses Pillow to create a new PNG beside the
 gel files. It adds a white strip above a copy of the preview, places rotated
 lane labels using the first/last lane percentages, and writes the display name
-and original filename in small text at the bottom. The original JPEG or TIF
-is only read and is never modified. To mark a band, first choose an experiment
-type and click "Add band". A crosshair and guide line help place it with one
-click; Escape or Cancel leaves placement mode. A plain click does nothing.
+and original filename in small text at the bottom. Lane-label font size scales
+with image width, and the top strip expands to fit the longest label. The
+original JPEG, PNG, or TIF is only read and is never modified. To mark a band,
+first choose an experiment type and click "Add band". A crosshair and guide
+line help place it with one click; Escape or Cancel leaves placement mode. A
+plain click does nothing.
 The table beside the picture has a settings-based name dropdown and a checkbox
 for every lane; new bands start with every lane checked, and All/None buttons
 change the lane selection. Drag a line to move it. Selecting a table row or

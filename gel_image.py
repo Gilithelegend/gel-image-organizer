@@ -87,16 +87,16 @@ def create_annotated_image(
         source_image.load()
         original = source_image.convert("RGB")
 
-    font = ImageFont.load_default()
+    font = ImageFont.load_default(size=max(14, round(original.width / 45)))
     labels = [
         make_lane_label(lane, index)
         for index, lane in enumerate(annotation["lanes"], start=1)
     ]
     draw_sample = ImageDraw.Draw(Image.new("RGB", (1, 1)))
-    widest_label = max(
-        (draw_sample.textbbox((0, 0), label, font=font)[2] for label in labels),
-        default=0,
-    )
+    widest_label = 0
+    for label in labels:
+        bounds = draw_sample.textbbox((0, 0), label, font=font)
+        widest_label = max(widest_label, bounds[2] - bounds[0])
     strip_height = max(100, widest_label + 28)
     bands = annotation.get("bands", [])
     widest_band_name = max(

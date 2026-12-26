@@ -319,7 +319,8 @@ This function puts rotated lane labels in a white strip above a copy of the
 source preview. At the bottom it writes the display name and original filename.
 It draws band ticks and names in the white margin to the right of the gel,
 never across the source image, and writes only the separate `.annotated.png`.
-The source preview can be either JPEG or PNG.
+The source preview can be either JPEG or PNG. Lane-label font size is scaled
+to the image width, and the top strip is sized for the longest rotated label.
 
 #### `save_uploaded_annotated_image(upload, output_path)`
 
@@ -533,7 +534,9 @@ a crosshair and mouse guide, a percentage-positioned overlay, and a table for
 settings-based names and lane checkboxes. A user can drag lines, highlight a
 line from its table row, or remove a band; clicking the picture outside Add
 band mode does nothing. The fixed bar shows unsaved and saved states and the
-browser confirms before leaving with unsaved edits.
+browser confirms before leaving with unsaved edits. The fixed bar also shows
+the first/last lane position controls next to Make annotated image, with an
+adjustment hint.
 
 ### `templates/project.html`
 
@@ -853,6 +856,11 @@ name and original scanner filename.
 
 This test makes an annotated copy from a PNG preview and checks that the
 output is a PNG image.
+
+#### `test_annotated_image_scales_label_font_and_top_strip(tmp_path)`
+
+This test checks the minimum and width-based label font sizes and verifies
+that the top strip can contain the longest rotated label.
 
 #### `test_annotated_image_draws_band_tick_in_right_margin(tmp_path)`
 

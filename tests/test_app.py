@@ -788,7 +788,11 @@ def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
     assert b"3. Picture" in response.data
     assert b"Copy annotation from this gel" in response.data
     assert b"Save these gel values as project defaults" in response.data
-    assert b"<summary>First / last lane position</summary>" in response.data
+    save_bar = response.data.split(b'id="save-bar"', 1)[1]
+    assert b"First lane position" in save_bar
+    assert b"Last lane position" in save_bar
+    assert b"Raise the first number or lower the last number" in save_bar
+    assert b"<summary>First / last lane position</summary>" not in response.data
     assert b"Add new option..." in response.data
     assert b'class="add-option"' not in response.data
     assert b"Original file: LAB 2026-12-25 10h11m12s.jpg" in response.data

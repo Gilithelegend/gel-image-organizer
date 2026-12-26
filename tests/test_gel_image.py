@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 from gel_image import create_annotated_image, make_lane_label
 
@@ -52,6 +52,47 @@ def test_annotated_image_accepts_png_preview(tmp_path):
     with Image.open(output_path) as annotated:
         assert annotated.format == "PNG"
         assert annotated.width >= 80
+
+
+# Scale lane-label fonts with image width and leave room for long labels.
+def test_annotated_image_scales_label_font_and_top_strip(tmp_path):
+    lane = {"lane_role": "sample", "minicircle": "HA_" + "x" * 50}
+    label = make_lane_label(lane, 1)
+
+    for width, expected_font_size in ((300, 14), (900, 20)):
+        source_path = tmp_path / f"scan-{width}.jpg"
+        output_path = tmp_path / f"gel-{width}.annotated.png"
+        Image.new("RGB", (width, 100), "navy").save(
+            source_path, format="JPEG"
+        )
+        with patch(
+            "gel_image.ImageFont.load_default",
+            wraps=ImageFont.load_default,
+        ) as load_default:
+            create_annotated_image(
+                source_path,
+                output_path,
+                {
+                    "gel": {
+                        "first_lane_position": 8,
+                        "last_lane_position": 92,
+                    },
+                    "lanes": [lane],
+                },
+                "Gel",
+                source_path.name,
+            )
+
+        assert load_default.call_args_list[0].kwargs["size"] == (
+            expected_font_size
+        )
+        with Image.open(output_path) as annotated:
+            font = ImageFont.load_default(size=expected_font_size)
+            bounds = ImageDraw.Draw(Image.new("RGB", (1, 1))).textbbox(
+                (0, 0), label, font=font
+            )
+            strip_height = annotated.height - 100
+            assert strip_height >= bounds[2] - bounds[0] + 28
 
 
 # Describe a sample lane using its minicircle, enzyme, dilution, and time.

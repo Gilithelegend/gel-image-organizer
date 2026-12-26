@@ -39,7 +39,12 @@
         #save-bar { position: fixed; z-index: 10; bottom: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.65rem 2rem; border-top: 1px solid #888; background: #fff; box-shadow: 0 -2px 6px #0002; }
         #save-status[data-state="dirty"] { color: #9a3b00; font-weight: bold; }
         #save-status[data-state="saved"] { color: #176b2c; }
-        .save-actions { display: flex; gap: 0.5rem; }
+        .save-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+        .lane-position-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; }
+        .lane-position-control { display: flex; align-items: center; gap: 0.25rem; }
+        .lane-position-control label { display: inline; margin: 0; }
+        .lane-position-control input { width: 5rem; }
+        .lane-position-hint { flex-basis: 100%; font-size: 0.8em; }
         table { border-collapse: collapse; }
         th, td { border: 1px solid #ccc; padding: 0.35rem; text-align: left; }
         td { min-width: 10rem; }
@@ -106,17 +111,6 @@
                         </div>
                     {% endif %}
                 {% endfor %}
-                <details>
-                    <summary>First / last lane position</summary>
-                    {% for field in gel_fields %}
-                        {% if field.name in ["first_lane_position", "last_lane_position"] %}
-                            <div class="gel-field">
-                                <label for="gel_{{ field.name }}">{{ field.label }}</label>
-                                {{ fields.field_control(field, annotation.gel.get(field.name, ""), "gel_" ~ field.name) }}
-                            </div>
-                        {% endif %}
-                    {% endfor %}
-                </details>
                 <label for="tags">Tags separated by spaces or commas</label>
                 <input id="tags" name="tags" value="{{ annotation.tags | join(' ') }}"
                        placeholder="#kinetics #rescan best-gel">
@@ -270,6 +264,19 @@
             </span>
             <div class="save-actions">
                 <button type="submit" id="bottom-save">Save</button>
+                <div class="lane-position-controls">
+                    {% for field in gel_fields %}
+                        {% if field.name in ["first_lane_position", "last_lane_position"] %}
+                            <div class="lane-position-control">
+                                <label for="gel_{{ field.name }}">{{ field.label }}</label>
+                                {{ fields.field_control(field, annotation.gel.get(field.name, ""), "gel_" ~ field.name) }}
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                    <span class="lane-position-hint">
+                        Raise the first number or lower the last number if the labels sit outside the lanes.
+                    </span>
+                </div>
                 <button type="submit" id="make-annotated-image"
                         formaction="{{ url_for('make_annotated_image', gel_id=gel.id) }}"
                         formnovalidate {% if not gel.preview %}disabled{% endif %}>
