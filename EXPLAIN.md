@@ -481,8 +481,9 @@ of a filename or just before its extension, including multi-part extensions.
 
 #### `gel_image(gel_id)`
 
-This route serves the registered JPEG or TIFF-derived cached JPEG preview. It
-returns a not-found response when the gel has no preview.
+This route serves a registered JPEG or PNG preview, or a cached JPEG preview
+made from a regular TIFF. It returns a not-found response when the gel has no
+preview.
 
 #### `gel_annotated_image(gel_id)`
 

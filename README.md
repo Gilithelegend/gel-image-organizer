@@ -153,11 +153,11 @@ extra text box appears only for Other. The S1 template places
 Minicircle label just after Minicircle for experiments that show Minicircle.
 Its choices are `unlabeled` and `fluorescein-labeled`.
 
-If a gel has no JPEG preview but has a regular `.tif`, Pillow creates a small
-JPEG preview in the hidden `.gel-image-organizer-preview-cache` folder. This
-cached copy is refreshed when its TIF has a newer modification time. The
-original TIF is only read and is never modified; `.raw16.tif` is not used as
-a preview.
+If a gel has no JPEG or regular PNG preview but has a regular `.tif`, Pillow
+creates a small JPEG preview in the hidden
+`.gel-image-organizer-preview-cache` folder. This cached copy is refreshed
+when its TIF has a newer modification time. The original TIF is only read and
+is never modified; `.raw16.tif` is not used as a preview.
 
 The "Make annotated image" button uses Pillow to create a new PNG beside the
 gel files. It adds a white strip above a copy of the preview, places rotated
