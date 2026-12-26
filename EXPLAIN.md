@@ -18,9 +18,10 @@ behavior and safety rules so they remain easy to check.
 
 ### `README.md`
 
-This is the user guide for the app, including input naming, project settings,
-structured annotations, search, CSV export, installation, tests, and startup.
-It also explains that original gel image files are never changed.
+This is the user guide for the app, including why it was built, input naming,
+project settings, structured annotations, search, CSV export, installation,
+tests, and startup. It also explains that original gel image files are never
+changed.
 
 ### `EXPLAIN.md`
 

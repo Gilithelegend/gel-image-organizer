@@ -1,5 +1,21 @@
 # Gel Image Organizer
 
+## Why I built this
+
+During my lab rotation I ran many gels. The imager saves each scan under a
+name that holds only the date, the time and the dye, for example
+`AFEK 2026-12-23 15h29m01s(Fluorescein).jpg`. Nothing in the name says
+which experiment the gel belongs to, what was loaded in each lane, or
+whether the gel worked. By the end of the rotation I had lost track of
+which gel was which.
+
+At the end of a rotation the project is handed to the next person, and
+they need to understand every gel without asking me. Gel Image Organizer
+is my answer to that. It reads the scanner file names, groups the files of
+each scan into one gel, and lets me record what each gel and each lane is.
+The annotations are saved next to the images, so the whole folder can be
+handed over and understood by someone who was not there.
+
 Gel Image Organizer is a small web app that runs locally on your Mac. It groups
 Bio-Rad gel export files, shows them in a browsable list, and lets you save
 experiment notes beside the source files.
