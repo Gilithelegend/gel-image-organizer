@@ -20,6 +20,23 @@ Gel Image Organizer is a small web app that runs locally on your Mac. It groups
 Bio-Rad gel export files, shows them in a browsable list, and lets you save
 experiment notes beside the source files.
 
+## Quick start
+
+These four commands install the app, run its tests, and start the included
+demo. Python 3.10 or newer is required.
+
+```sh
+git clone https://github.com/Gilithelegend/gel-image-organizer.git && cd gel-image-organizer
+python3 -m venv .venv && source .venv/bin/activate && python -m pip install -r requirements.txt
+python -m pytest
+python app.py sample_data
+```
+
+The gel list below includes synthetic preview pictures and one fully
+annotated example:
+
+![Sample gel list with synthetic picture previews and an annotated gel](docs/demo.png)
+
 ## Input files
 
 Give the app one main folder. Each subfolder directly inside it is a project;
@@ -204,8 +221,10 @@ image files. The app runs
 locally and does not upload lab data. Band quantification, automatic band
 detection, user accounts, a database, and online hosting are not included.
 
-The `sample_data/` folder contains tiny fake text placeholders with realistic
-filenames for tests and a quick demo; they are not real or viewable gel images.
+The `sample_data/` folder contains clearly labeled synthetic gel pictures,
+project settings, and a complete example annotation. The pictures are drawn
+from grey rectangles and contain no real lab data. Run
+`python make_sample_data.py` to regenerate the demo assets.
 
 ## Install on macOS
 

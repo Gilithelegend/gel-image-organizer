@@ -33,6 +33,18 @@ This file is the beginner-oriented guide to every code, test, template, and samp
 This file lists Flask, pytest, and Pillow. Flask serves the local web pages,
 pytest runs the tests, and Pillow creates and validates annotated image copies.
 
+### `make_sample_data.py`
+
+This script creates clearly synthetic grey-rectangle gel pictures with
+realistic scanner filenames. It copies settings into both demo projects,
+writes one complete gel and lane annotation with two bands and a tag, and
+generates that gel's annotated PNG. It can be run again to recreate the demo.
+
+### `docs/demo.png`
+
+This screenshot shows the sample gel page using the generated demonstration
+data. It contains no real lab pictures or results.
+
 ## Python files and functions
 
 ### `filename_parser.py`
@@ -627,15 +639,27 @@ Both endings must remain attached to their gel.
 
 ### `tests/test_gel_scanner.py`
 
-This file checks scanning and grouping against the included sample projects. It verifies recognized groups, previews, notes, and unrecognized filenames.
+This file checks scanning and grouping with temporary placeholder files, and
+checks that the included sample projects have usable pictures and a complete
+annotation. It verifies recognized groups, previews, notes, and unrecognized
+filenames.
 
 #### `test_scan_groups_files_by_project_and_gel()`
 
-This test checks that the Project A exports become one gel with the expected channel and JPEG. It also checks that the unrelated text file appears in the unrecognized-files result.
+This test creates placeholder filenames in a temporary project and checks
+that the expected channel, JPEG preview, grouped files, and unrecognized
+filename are returned.
 
 #### `test_scan_handles_missing_preview_and_saved_notes()`
 
-This test checks that a gel can exist without a JPEG and that an existing JSON notes file is detected. It protects both expected page behaviors from accidental removal.
+This test creates a temporary gel without a JPEG and checks that its existing
+JSON notes file is detected.
+
+#### `test_sample_data_has_a_complete_picture_demo()`
+
+This test checks that both sample projects have settings and that each sample
+gel has a valid JPEG. It also loads the complete annotated example and checks
+its lanes, bands, tag, and generated annotated PNG.
 
 #### `test_scan_rejects_missing_folder(tmp_path)`
 
@@ -841,35 +865,44 @@ This test checks that unsupported result text and a non-JSON destination are rej
 
 ## Sample data files
 
-The sample files below are tiny text placeholders with realistic names; they are not valid gel images. They are useful for scanner tests and trying the pages without exposing real lab data.
+The generated sample JPEGs are synthetic illustrations, labeled "NOT LAB
+DATA", with grey rectangular lanes and bands. They are safe to use for trying
+the app and do not contain real lab results. Run `python make_sample_data.py`
+to recreate the pictures, project settings, complete example annotation, and
+app-generated annotated image.
+
+### `sample_data/Project A/gel_settings.json`
+
+This copy of the S1 template lets the first demo project open directly in the
+gel form.
 
 ### `sample_data/Project A/AFEK 2026-12-23 15h29m01s(Fluorescein).jpg`
 
-This placeholder has the same name as a JPEG preview and lets the scanner test preview detection. Its contents are fake text, not a real JPEG.
+This generated synthetic picture belongs to the fully annotated example gel.
 
-### `sample_data/Project A/AFEK 2026-12-23 15h29m01s(Fluorescein).raw16.tif`
+### `sample_data/Project A/AFEK 2026-12-23 15h29m01s.json`
 
-This placeholder represents the raw16 TIFF export for the sample gel. It lets the scanner group this less common ending with the other files.
+This notes file fills the gel fields and all ten lane rows. It includes a
+display name, two bands, and the `demo` tag.
 
-### `sample_data/Project A/AFEK 2026-12-23 15h29m01s(Fluorescein).tif`
+### `sample_data/Project A/AFEK 2026-12-23 15h29m01s.annotated.png`
 
-This placeholder represents the ordinary TIFF export for the sample gel. Its realistic filename exercises grouping across file formats.
+This picture is generated from the synthetic JPEG and shows the lane labels
+and band names.
 
-### `sample_data/Project A/AFEK 2026-12-23 15h29m01s.scn`
+### `sample_data/Project A/AFEK_2026-12-22_14h00m58sFluorescein.jpg`
 
-This placeholder represents the SCN file, which has no channel in its name. It confirms that the scanner groups this format with the matching account, date, and time.
+This second synthetic JPEG demonstrates another scanner naming style.
 
-### `sample_data/Project A/notes.txt`
+### `sample_data/Project B/gel_settings.json`
 
-This small text file intentionally does not follow the export naming pattern. It gives the unrecognized-files page and scanner tests a predictable example.
+This copy of the generic template lets the second sample project open in the
+gel form without a setup redirect.
 
-### `sample_data/Project B/LAB 2026-12-24 09h10m11s.json`
+### `sample_data/Project B/LAB_2026-12-24_09h10m11s.jpg`
 
-This file is an empty example notes JSON file for Project B's gel. It lets the scanner and list page demonstrate the saved-notes indicator.
-
-### `sample_data/Project B/LAB_2026-12-24_09h10m11s.scn`
-
-This placeholder uses underscores and an account other than AFEK. It also represents a gel without a JPEG preview.
+This generated synthetic picture accompanies the sample SCN and empty notes
+file.
 
 ## Exact macOS commands
 

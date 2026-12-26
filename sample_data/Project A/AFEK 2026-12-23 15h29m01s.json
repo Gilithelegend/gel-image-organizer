@@ -1,0 +1,173 @@
+{
+  "title": "S1 time course demo",
+  "gel": {
+    "details": "S1 time course demo",
+    "experiment_type": "S1 time course",
+    "gel_type": "denaturing",
+    "acrylamide_percent": 10,
+    "thickness_mm": 1,
+    "running_buffer": "TBE",
+    "pre_run": "1 hour",
+    "power": "450 V",
+    "run_time": "35 min",
+    "stain": "SYBR Gold",
+    "lane_count": 10,
+    "loading_dye": "F dye ++",
+    "volume_per_lane_ul": 10,
+    "ladder": "100 bp ladder",
+    "quality_flags": [
+      "smile"
+    ],
+    "after_run": [
+      "quantified"
+    ],
+    "after_run_reference": "demo-quantification.csv",
+    "notebook_page": "Demo notebook, page 1",
+    "conclusion": "Synthetic example only; no real lab results.",
+    "next_step": "Use the form to explore gel and lane annotations.",
+    "first_lane_position": 8,
+    "last_lane_position": 92
+  },
+  "lanes": [
+    {
+      "lane_role": "ladder",
+      "minicircle": "",
+      "minicircle_label": "unlabeled",
+      "circle_size": "",
+      "dna_concentration_nm": "",
+      "enzyme": "none",
+      "s1_dilution": "",
+      "final_dilution": "",
+      "time_min": ""
+    },
+    {
+      "lane_role": "sample",
+      "minicircle": "HA_5",
+      "minicircle_label": "unlabeled",
+      "circle_size": "110 bp",
+      "dna_concentration_nm": 10,
+      "enzyme": "S1",
+      "s1_dilution": "1:10",
+      "final_dilution": "1:100",
+      "time_min": "0"
+    },
+    {
+      "lane_role": "sample",
+      "minicircle": "HA_5",
+      "minicircle_label": "fluorescein-labeled",
+      "circle_size": "110 bp",
+      "dna_concentration_nm": 10,
+      "enzyme": "S1",
+      "s1_dilution": "1:10",
+      "final_dilution": "1:100",
+      "time_min": "1"
+    },
+    {
+      "lane_role": "sample",
+      "minicircle": "HA_5",
+      "minicircle_label": "unlabeled",
+      "circle_size": "110 bp",
+      "dna_concentration_nm": 10,
+      "enzyme": "S1",
+      "s1_dilution": "1:10",
+      "final_dilution": "1:100",
+      "time_min": "3"
+    },
+    {
+      "lane_role": "sample",
+      "minicircle": "HA_5",
+      "minicircle_label": "fluorescein-labeled",
+      "circle_size": "110 bp",
+      "dna_concentration_nm": 10,
+      "enzyme": "S1",
+      "s1_dilution": "1:10",
+      "final_dilution": "1:100",
+      "time_min": "5"
+    },
+    {
+      "lane_role": "sample",
+      "minicircle": "HA_5",
+      "minicircle_label": "unlabeled",
+      "circle_size": "110 bp",
+      "dna_concentration_nm": 10,
+      "enzyme": "S1",
+      "s1_dilution": "1:10",
+      "final_dilution": "1:100",
+      "time_min": "7"
+    },
+    {
+      "lane_role": "sample",
+      "minicircle": "HA_5",
+      "minicircle_label": "fluorescein-labeled",
+      "circle_size": "110 bp",
+      "dna_concentration_nm": 10,
+      "enzyme": "S1",
+      "s1_dilution": "1:10",
+      "final_dilution": "1:100",
+      "time_min": "10"
+    },
+    {
+      "lane_role": "sample",
+      "minicircle": "HA_5",
+      "minicircle_label": "unlabeled",
+      "circle_size": "110 bp",
+      "dna_concentration_nm": 10,
+      "enzyme": "S1",
+      "s1_dilution": "1:10",
+      "final_dilution": "1:100",
+      "time_min": "15"
+    },
+    {
+      "lane_role": "sample",
+      "minicircle": "HA_5",
+      "minicircle_label": "fluorescein-labeled",
+      "circle_size": "110 bp",
+      "dna_concentration_nm": 10,
+      "enzyme": "S1",
+      "s1_dilution": "1:10",
+      "final_dilution": "1:100",
+      "time_min": "20"
+    },
+    {
+      "lane_role": "water control",
+      "minicircle": "",
+      "minicircle_label": "unlabeled",
+      "circle_size": "",
+      "dna_concentration_nm": "",
+      "enzyme": "none",
+      "s1_dilution": "",
+      "final_dilution": "",
+      "time_min": ""
+    }
+  ],
+  "bands": [
+    {
+      "name": "DS MC",
+      "position": 39,
+      "lanes": [
+        3,
+        5,
+        7,
+        9
+      ]
+    },
+    {
+      "name": "SS MC",
+      "position": 65,
+      "lanes": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    }
+  ],
+  "tags": [
+    "demo",
+    "time-course"
+  ]
+}

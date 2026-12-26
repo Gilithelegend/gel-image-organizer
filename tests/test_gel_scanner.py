@@ -1,17 +1,31 @@
 from pathlib import Path
 
 from gel_scanner import scan_gel_folder
+from gel_annotations import load_annotation
+from gel_settings import load_settings
 from PIL import Image
 
 
 SAMPLE_DATA = Path(__file__).parent.parent / "sample_data"
 
 
-# Group each project's matching export files into gels.
-def test_scan_groups_files_by_project_and_gel():
-    gels, unrecognized = scan_gel_folder(SAMPLE_DATA)
+# Group realistic scanner filenames while keeping test placeholders temporary.
+def test_scan_groups_files_by_project_and_gel(tmp_path):
+    project_folder = tmp_path / "Project A"
+    project_folder.mkdir()
+    filenames = [
+        "AFEK 2026-12-23 15h29m01s(Fluorescein).jpg",
+        "AFEK 2026-12-23 15h29m01s(Fluorescein).tif",
+        "AFEK 2026-12-23 15h29m01s(Fluorescein).raw16.tif",
+        "AFEK 2026-12-23 15h29m01s.scn",
+        "notes.txt",
+    ]
+    for filename in filenames:
+        (project_folder / filename).write_text("temporary test placeholder")
 
-    assert len(gels) == 2
+    gels, unrecognized = scan_gel_folder(tmp_path)
+
+    assert len(gels) == 1
     first_gel = next(gel for gel in gels if gel["project"] == "Project A")
     assert first_gel["id"] == "Project A/AFEK 2026-12-23 15h29m01s"
     assert first_gel["channel"] == "Fluorescein"
@@ -28,13 +42,53 @@ def test_scan_groups_files_by_project_and_gel():
 
 
 # Keep a gel without a JPEG and detect its saved JSON notes file.
-def test_scan_handles_missing_preview_and_saved_notes():
-    gels, _ = scan_gel_folder(SAMPLE_DATA)
+def test_scan_handles_missing_preview_and_saved_notes(tmp_path):
+    project_folder = tmp_path / "Project B"
+    project_folder.mkdir()
+    (project_folder / "LAB_2026-12-24_09h10m11s.scn").write_text("test file")
+    (project_folder / "LAB 2026-12-24 09h10m11s.json").write_text("{}")
+
+    gels, _ = scan_gel_folder(tmp_path)
     second_gel = next(gel for gel in gels if gel["project"] == "Project B")
 
     assert second_gel["preview"] is None
     assert second_gel["channel"] == ""
     assert second_gel["has_notes"] is True
+
+
+# Verify that the repository demo has pictures and a complete annotated gel.
+def test_sample_data_has_a_complete_picture_demo():
+    gels, unrecognized = scan_gel_folder(SAMPLE_DATA)
+    projects = {path.name for path in SAMPLE_DATA.iterdir() if path.is_dir()}
+    assert projects == {"Project A", "Project B"}
+    assert unrecognized == []
+    assert all(
+        (SAMPLE_DATA / project / "gel_settings.json").is_file()
+        for project in projects
+    )
+    assert len(gels) == 3
+    for gel in gels:
+        assert gel["preview"]
+        with Image.open(gel["project_path"] / gel["preview"]) as preview:
+            assert preview.format == "JPEG"
+
+    demo_gel = next(
+        gel
+        for gel in gels
+        if gel["id"] == "Project A/AFEK 2026-12-23 15h29m01s"
+    )
+    settings = load_settings(demo_gel["project_path"] / "gel_settings.json")
+    annotation = load_annotation(demo_gel["notes_path"], settings)
+    assert annotation["gel"]["details"] == "S1 time course demo"
+    assert len(annotation["lanes"]) == 10
+    assert all(lane.get("lane_role") for lane in annotation["lanes"])
+    assert len(annotation["bands"]) == 2
+    assert annotation["tags"] == ["demo", "time-course"]
+    assert demo_gel["annotated_preview"]
+    with Image.open(
+        demo_gel["project_path"] / demo_gel["annotated_preview"]
+    ) as annotated:
+        assert annotated.format == "PNG"
 
 
 # Report invalid main-folder paths instead of silently scanning nothing.

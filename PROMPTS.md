@@ -328,6 +328,62 @@ Also:
 - Annotations I already saved must still load.
 Update the tests, README.md, EXPLAIN.md and PROMPTS.md, then commit and push.
 
+## Follow-up request: improve the demo and polish the app
+
+A review of the app found the problems below. Fix them in this order. After
+each part run all tests and commit. Push once at the end. Update README.md,
+EXPLAIN.md and PROMPTS.md. Never change, rename, move or delete original
+image files. Saved annotations must keep loading.
+
+PART 1: a working demo for people who only have the repository
+Right now "python app.py sample_data" shows gels with no pictures, and
+opening a gel redirects to the project settings page. A reviewer cannot see
+what the app does.
+1. Add a small script "make_sample_data.py" that draws a few clearly fake
+   gel pictures with Pillow (lanes and bands as grey rectangles, no real lab
+   data) and saves them into sample_data with realistic scanner file names.
+   Commit both the script and the generated pictures.
+2. Give each sample project a gel_settings.json, and annotate one sample gel
+   completely (gel fields, lanes, two bands, a tag, a name) so the list, the
+   gel page, the band table and an annotated image all show something.
+3. Keep the tests passing. If a test needs the old text placeholders, give
+   it its own temporary files.
+4. README: add a "Quick start" section right after "Why I built this", with
+   the four commands to clone, install, run the tests and start the demo,
+   and one screenshot of the demo saved under docs/.
+
+PART 2: "SYBR Gold" still shows as "SYBRÂ Gold" on my Mac
+macOS stores accented letters in file names in split form (a letter plus a
+separate accent mark), so the current replace of "Â®" does not match.
+Normalize every file name with unicodedata.normalize("NFC", name) before
+parsing and before showing it, and add a test that uses the split form
+("A" + "\u0302" + "®").
+
+PART 3: PNG exports
+The imager also exports ".png" and ".raw16.png" files, and they are listed
+as unrecognized. Accept ".png" like ".jpg" (usable as the preview) and
+".raw16.png" like ".raw16.tif". The app's own ".annotated.png" must still
+be treated as the annotated copy, never as an original.
+
+PART 4: annotated image
+1. The lane labels are too small to read. Make the label font size depend
+   on the picture width (about 1/45 of the width, and never smaller than
+   14 px), and make the top strip tall enough for the longest label.
+2. Next to "Make annotated image", show the "First lane position" and "Last
+   lane position" boxes directly (not folded away), with a one-line hint:
+   "Raise the first number or lower the last number if the labels sit
+   outside the lanes."
+
+PART 5: small layout fix
+The "Save" button for the Name box appears at the far right edge of the
+page. Put it directly to the right of the Name box.
+
+PART 6: unrecognized files page
+For a file whose name ends in " (1)", " (2)" and so on before the ending,
+add the hint "looks like a duplicate copy made by Finder or the browser".
+
+When done, tell me in plain words what changed.
+
 ## Follow-up request: gel presets and band annotations
 
 Four parts, in this order. After each part: run all tests, fix failures,

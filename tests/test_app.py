@@ -112,7 +112,7 @@ def test_gel_list_shows_gels_and_default_sort():
     assert "Import annotations" in page
     assert 'name="annotations"' in page
     assert page.index("2026-12-24") < page.index("2026-12-23")
-    assert "No JPEG or TIF found. Export one from the imager software." in page
+    assert "No JPEG or TIF found. Export one from the imager software." not in page
     assert "Fluorescein" in page
     assert page.index("<th>Preview</th>") < page.index("<th>Display name</th>")
     assert (
@@ -143,6 +143,36 @@ def test_gel_list_filters_and_sorts_by_project():
     assert response.status_code == 200
     assert "Project B" in page
     assert "2026-12-23" not in page
+
+
+# Keep the missing-preview hint visible when a project has no picture files.
+def test_gel_list_shows_hint_for_missing_preview(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    (project_folder / "LAB 2026-12-25 10h11m12s.scn").write_text("test file")
+    client = create_app(tmp_path).test_client()
+
+    page = client.get("/").get_data(as_text=True)
+
+    assert "No JPEG or TIF found. Export one from the imager software." in page
+
+
+# Let the sample demo open both project pages and show its saved annotations.
+def test_sample_demo_gel_pages_open_with_images_and_bands():
+    client = make_test_client()
+    demo_url = "/gel/Project%20A/AFEK%202026-12-23%2015h29m01s"
+    second_project_url = "/gel/Project%20B/LAB%202026-12-24%2009h10m11s"
+
+    demo_page = client.get(demo_url)
+    assert demo_page.status_code == 200
+    assert b"<h1>S1 time course demo</h1>" in demo_page.data
+    assert b'"DS MC"' in demo_page.data
+    assert b'"SS MC"' in demo_page.data
+    assert b'value="demo time-course"' in demo_page.data
+    assert client.get(
+        "/annotated/Project%20A/AFEK%202026-12-23%2015h29m01s"
+    ).status_code == 200
+    assert client.get(second_project_url).status_code == 200
 
 
 # Filter by tags and add a tag to multiple gels without changing other notes.
@@ -630,14 +660,17 @@ def test_save_gel_type_preset_updates_only_project_settings(tmp_path):
 
 
 # Show unrecognized files on their own page.
-def test_unrecognized_files_page():
-    response = make_test_client().get("/unrecognized")
+def test_unrecognized_files_page(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    (project_folder / "notes.txt").write_text("temporary test file")
+    response = create_app(tmp_path).test_client().get("/unrecognized")
 
     assert response.status_code == 200
     assert b"notes.txt" in response.data
 
 
-# Serve a registered preview and reject a gel without a JPEG.
+# Serve previews from both configured sample projects.
 def test_preview_route():
     client = make_test_client()
 
@@ -646,7 +679,17 @@ def test_preview_route():
     ).status_code == 200
     assert client.get(
         "/image/Project%20B/LAB%202026-12-24%2009h10m11s"
-    ).status_code == 404
+    ).status_code == 200
+
+
+# Return 404 for a gel that has no usable preview file.
+def test_preview_route_rejects_missing_picture(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    (project_folder / "LAB 2026-12-25 10h11m12s.scn").write_text("test file")
+    client = create_app(tmp_path).test_client()
+
+    assert client.get("/image/Project/LAB%202026-12-25%2010h11m12s").status_code == 404
 
 
 # Serve the cached JPEG preview when a gel only has a normal TIFF file.
