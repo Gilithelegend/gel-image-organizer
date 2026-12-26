@@ -82,8 +82,8 @@ def create_annotated_image(
         raise ValueError("Lane positions must be increasing percentages from 0 to 100.")
 
     with Image.open(source_path) as source_image:
-        if source_image.format not in {"JPEG", "PNG"}:
-            raise ValueError("The original preview is not a JPEG or PNG image.")
+        if source_image.format not in {"JPEG", "PNG", "TIFF"}:
+            raise ValueError("The original preview is not a supported image.")
         source_image.load()
         original = source_image.convert("RGB")
 

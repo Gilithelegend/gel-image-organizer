@@ -336,8 +336,8 @@ This function puts rotated lane labels in a white strip above a copy of the
 source preview. At the bottom it writes the display name and original filename.
 It draws band ticks and names in the white margin to the right of the gel,
 never across the source image, and writes only the separate `.annotated.png`.
-The source preview can be either JPEG or PNG. Lane-label font size is scaled
-to the image width, and the top strip is sized for the longest rotated label.
+The source can be JPEG, PNG, or TIFF. Lane-label font size is scaled to the
+image width, and the top strip is sized for the longest rotated label.
 
 #### `save_uploaded_annotated_image(upload, output_path)`
 
@@ -464,6 +464,12 @@ This route makes a downloadable CSV with one row per lane and repeats the
 gel-level context and original filenames. Hidden gels are always omitted. It
 does not modify any image file.
 
+#### `export_report()`
+
+This route creates a self-contained HTML report for selected gels, or for the
+current list filters when no gels are selected. It always leaves hidden gels
+out and downloads the report instead of writing an HTML file.
+
 #### `download_import_template()`
 
 This route sends a ZIP containing the export-shaped CSV and project-specific
@@ -533,6 +539,52 @@ annotation data in the existing JSON notes file.
 
 This function reads the main gel folder path from the command line and starts Flask locally. It is the function run by `python app.py "/path/to/gel-folder"`.
 
+### `gel_report.py`
+
+This module builds the standalone report. It embeds only app-owned annotated
+PNG copies, refreshes them from saved annotations when they are missing or
+stale, scales embedded images to 1600 pixels wide, and provides A4 print CSS.
+
+#### `escape_report_value(value)` and `has_report_value(value)`
+
+These helpers escape text before it becomes HTML and identify values that are
+empty, so report content is safe and blank fields can be left out.
+
+#### `select_report_gels(gels, selected_ids, filters)`
+
+This function returns checked gels or applies the current list filters when
+none are checked. It always excludes hidden gels and keeps the selected sort
+order.
+
+#### `report_source_image(gel)`
+
+This helper finds the existing preview or a regular TIFF source without making
+a cached preview image.
+
+#### `ensure_annotated_image(gel)`
+
+This helper creates the gel's `.annotated.png` only when the gel is annotated
+and its saved copy is absent or older than its notes or source image.
+
+#### `embed_annotated_image(gel)`
+
+This function reads only the annotated PNG, scales it down in memory if needed,
+and returns a base64 data URI for the standalone HTML.
+
+#### `report_table(headers, rows)`
+
+This helper renders a table with all headings and cell values HTML-escaped.
+
+#### `report_gel_section(gel, settings, image_uri)`
+
+This function writes one printable section with its annotated picture, saved
+gel details, filled lane fields, bands, notebook page, conclusion, and next step.
+
+#### `build_report_html(gels, settings_by_project)`
+
+This function assembles the report header, annotated-gel summary table,
+one-page-per-gel sections, and the final list of unannotated gels.
+
 ## Web page templates
 
 ### `templates/index.html`
@@ -540,8 +592,9 @@ This function reads the main gel folder path from the command line and starts Fl
 This template displays preview, display name, original filename, project,
 date, time, channel, experiment type, tags, and annotation status. It also provides search,
 filters, multi-gel tag checkboxes, project setup links, and the CSV export
-action, an import-template ZIP link, and a CSV upload form. It can show hidden
-gels in grey and provides bulk hide and unhide buttons.
+action, the report download button, an import-template ZIP link, and a CSV
+upload form. It can show hidden gels in grey and provides bulk hide and unhide
+buttons.
 
 ### `templates/import_preview.html`
 
@@ -817,6 +870,24 @@ uploads annotated copies, then compares original image bytes before and after.
 This test saves multiple bands, checks the per-lane CSV column and the
 settings-based name list, then verifies that generated ticks stay in the
 right-side margin and the source JPEG remains byte-for-byte unchanged.
+
+### `tests/test_gel_report.py`
+
+#### `test_report_embeds_annotated_images_and_refreshes_notes(tmp_path)`
+
+This test checks that a TIFF-only annotated gel produces an embedded,
+at-most-1600-pixel annotated picture, that changed notes refresh it, and that
+the TIFF and preview-cache directory remain unchanged.
+
+#### `test_report_route_respects_selection_and_hidden_gels(tmp_path)`
+
+This test selects an annotated and hidden gel, then checks that the download
+contains only the visible selected gel.
+
+#### `test_report_route_uses_filters_without_selected_gels(tmp_path)`
+
+This test checks that the report uses current list filters when no gel rows are
+selected.
 
 ### `tests/test_gel_settings.py`
 

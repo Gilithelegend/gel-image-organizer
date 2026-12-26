@@ -126,6 +126,15 @@ This includes the Minicircle label column, which is blank when an older note
 does not have a saved label. Older notes that contain linked scans still load,
 but the linked-scan data is ignored.
 
+"Export report" downloads one self-contained HTML file. It includes selected
+gels, or all gels shown by the current filters when none are selected, and
+always leaves hidden gels out. The report embeds only annotated pictures,
+refreshing a missing or outdated app-owned copy from saved notes; unannotated
+gels are listed at the end without a picture. The report includes a linked
+summary and a print-ready section per annotated gel, with A4 page styling.
+Pictures are scaled to at most 1600 pixels wide, so the file opens offline and
+can be printed to PDF without relying on the app or internet.
+
 To edit annotations in a spreadsheet, download the import template ZIP. It
 contains the export-shaped CSV for every visible gel, including gels without
 saved annotations, and `allowed_values.txt` with each project's fields and
@@ -231,9 +240,10 @@ saved in Details is shown in the Name box and as the exact display name.
 
 The app only creates or updates its per-gel JSON notes, per-project JSON
 settings, cached TIFF preview copies, and its own `.annotated.png` copies; CSV
-export is sent as a download. It never renames, moves, edits, or deletes
-original image files, and it does not follow symlinked project folders or
-image files. The app runs
+and HTML exports are sent as downloads. Report generation embeds only
+annotated pictures and does not create preview-cache files. It never renames,
+moves, edits, or deletes original image files, and it does not follow symlinked
+project folders or image files. The app runs
 locally and does not upload lab data. Band quantification, automatic band
 detection, user accounts, a database, and online hosting are not included.
 

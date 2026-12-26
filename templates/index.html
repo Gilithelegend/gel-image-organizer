@@ -16,6 +16,10 @@
     <h1>Gel Image Organizer</h1>
     <p><a href="{{ url_for('unrecognized_files') }}">Unrecognized files</a> ·
        <a href="{{ url_for('export_annotations') }}">Export all annotations</a> ·
+       <button type="submit" form="bulk-actions"
+               formaction="{{ url_for('export_report') }}"
+               formmethod="post" formnovalidate
+               {% if not gels %}disabled{% endif %}>Export report</button> ·
        <a href="{{ url_for('download_import_template') }}">Download import template</a> ·
        <a href="#import-form">Import annotations</a></p>
     <form id="import-form" method="post"
@@ -112,10 +116,14 @@
     </form>
 
     {% if gels %}
-        <form method="post" action="{{ url_for('add_tag_to_selected') }}">
+        <form id="bulk-actions" method="post"
+              action="{{ url_for('add_tag_to_selected') }}">
             {% if show_hidden %}
                 <input type="hidden" name="show_hidden" value="yes">
             {% endif %}
+            {% for key, value in report_filters.items() %}
+                <input type="hidden" name="filter_{{ key }}" value="{{ value }}">
+            {% endfor %}
             <table>
                 <thead>
                     <tr>

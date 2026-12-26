@@ -40,6 +40,7 @@ from gel_import import (
     gel_original_names,
     read_import_csv,
 )
+from gel_report import build_report_html, select_report_gels
 from gel_scanner import scan_gel_folder
 from gel_settings import (
     add_dropdown_option,
@@ -446,6 +447,16 @@ def create_app(main_folder: Path) -> Flask:
             tags=tags,
             sort_order=sort_order,
             show_hidden=show_hidden,
+            report_filters={
+                "project": selected_project,
+                "date": selected_date,
+                "experiment_type": selected_experiment,
+                "minicircle": selected_minicircle,
+                "label": selected_label,
+                "tag": selected_tag,
+                "search": search,
+                "sort": sort_order,
+            },
         )
 
     # Set up a project's settings file from one of the checked templates.
@@ -688,6 +699,35 @@ def create_app(main_folder: Path) -> Flask:
             mimetype="text/csv",
             as_attachment=True,
             download_name="gel_annotations.csv",
+        )
+
+    # Download a printable report for selected or currently filtered gels.
+    @app.post("/export-report")
+    def export_report():
+        try:
+            gels, _, settings_by_project = load_gels(
+                app.config["MAIN_FOLDER"], generate_previews=False
+            )
+            filters = {
+                name: request.form.get(f"filter_{name}", "")
+                for name in (
+                    "project", "date", "experiment_type", "minicircle",
+                    "label", "tag", "search", "sort",
+                )
+            }
+            report_gels = select_report_gels(
+                gels, request.form.getlist("gel_ids"), filters
+            )
+            report_html = build_report_html(
+                report_gels, settings_by_project
+            )
+        except (OSError, ValueError) as error_message:
+            abort(400, description=str(error_message))
+        return send_file(
+            io.BytesIO(report_html.encode("utf-8")),
+            mimetype="text/html",
+            as_attachment=True,
+            download_name="gel_report.html",
         )
 
     # Download the current export-shaped CSV and every project's choices.
