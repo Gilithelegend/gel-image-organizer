@@ -92,7 +92,8 @@ the forms need, including gel and lane field defaults. It removes the retired
 linked-scan setting when loading an older project file and raises a clear error
 for malformed configuration. Gel-type presets are optional for older settings;
 when present, their gel types and field names must exist in the settings. It
-also checks that experiment-to-band-list mappings point at configured names.
+also checks that experiment-to-band-list mappings point at configured names
+and that old band-name aliases point to a current configured name.
 
 #### `load_settings(settings_path)`
 
@@ -147,6 +148,11 @@ number. When an experiment has a configured band list, names must come from it.
 This function reads the hidden JSON value from the gel form and validates it
 with `normalize_bands`. Old notes without a bands field load as an empty list.
 
+#### `migrate_band_names(bands, aliases)`
+
+This helper changes an old band label to its current settings label in memory.
+It keeps each band's position and lane list and does not rewrite saved notes.
+
 #### `load_annotation(notes_path, settings)`
 
 This function reads the per-gel JSON, merges configured defaults, and ensures
@@ -154,7 +160,8 @@ there is one lane record per lane. It preserves prior note keys and carries an
 older title into the Details field, while the gel page keeps other legacy
 notes visible in a Previous notes section. Old linked-scan data is ignored,
 the hidden mark remains separate from annotation status, and new gels receive
-the project's lane defaults.
+the project's lane defaults. Old band names are displayed with their current
+labels without rewriting the notes JSON.
 
 #### `parse_tags(value)`
 
@@ -502,9 +509,13 @@ date, time, experiment type, and channel under the display name. It shows the
 original preview and files beside the structured annotation form and any
 existing annotated copy. It renders configured gel fields, project tag
 buttons, visibility controls, and one settings-driven row per lane. Its three
-numbered sections are Gel, Lanes, and Picture. The Picture section lets a
-user position band marks on the original preview, choose a settings-based name,
-select lanes, move or remove marks, and save them with the annotation.
+numbered sections are Gel, Lanes, and Picture. Save is available beside Name
+and in a fixed bottom bar. The Picture section has an explicit Add band mode,
+a crosshair and mouse guide, a percentage-positioned overlay, and a table for
+settings-based names and lane checkboxes. A user can drag lines, highlight a
+line from its table row, or remove a band; clicking the picture outside Add
+band mode does nothing. The fixed bar shows unsaved and saved states and the
+browser confirms before leaving with unsaved edits.
 
 ### `templates/project.html`
 
@@ -524,8 +535,10 @@ remain visible when the gel is edited later.
 
 This small JavaScript file shows "other" text boxes, adds project tags to the
 tag box, saves added settings choices, fills lane values, and applies gel-type
-presets without replacing non-empty fields. The comments explain each browser
-action in simple terms.
+presets without replacing non-empty fields. It also runs Add band mode, keeps
+draggable overlay positions in percentages, updates the lane table, and tracks
+unsaved edits. The script URL has a version query so browsers request its
+current copy. The comments explain each browser action in simple terms.
 
 #### `addTag(button)`
 
@@ -557,6 +570,21 @@ must be one value for each selected row.
 
 This function copies the value chosen in the All lanes row to the matching
 field in every lane.
+
+#### `startBandPlacement()` and `cancelBandPlacement()`
+
+These functions turn the explicit band-placement mode on and off. Escape and
+Cancel both leave the mode without adding a band.
+
+#### `renderBands()` and `handlePicturePointerMove(event)`
+
+These functions draw the saved band lines and table rows and keep line
+positions aligned with the picture as it is resized or dragged.
+
+#### `initializeAnnotationPage()`
+
+This function connects the form controls, band editor, save status, and
+unsaved-navigation warning when the gel page opens.
 
 ### `templates/unrecognized.html`
 

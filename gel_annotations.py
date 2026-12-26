@@ -106,6 +106,16 @@ def parse_bands(
     return normalize_bands(bands, lane_count, allowed_names)
 
 
+# Show old saved band names using their current settings names.
+def migrate_band_names(bands: list[dict], aliases: dict[str, str]) -> list[dict]:
+    migrated = []
+    for band in bands:
+        updated = dict(band)
+        updated["name"] = aliases.get(updated["name"], updated["name"])
+        migrated.append(updated)
+    return migrated
+
+
 # Load structured annotations while keeping previous notes JSON fields intact.
 def load_annotation(notes_path: Path, settings: dict | None = None) -> dict:
     if notes_path.suffix.lower() != ".json":
@@ -163,6 +173,10 @@ def load_annotation(notes_path: Path, settings: dict | None = None) -> dict:
         if lane_count not in allowed_counts:
             raise ValueError("The saved number of lanes is not supported.")
     annotation["bands"] = normalize_bands(bands, lane_count)
+    if settings:
+        annotation["bands"] = migrate_band_names(
+            annotation["bands"], settings.get("band_name_aliases", {})
+        )
     lane_defaults = settings.get("field_defaults", {}).get("lane", {}) if settings else {}
     resized_lanes = resize_lanes(lanes, lane_count)
     if not gel_values and not lanes:

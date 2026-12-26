@@ -628,3 +628,87 @@ Add "Import annotations from CSV", the mirror of the CSV export.
 
 Keep the code simple, with a short comment above each function.
 Update the tests, README.md, EXPLAIN.md and PROMPTS.md, then commit and push.
+
+## Follow-up request: fix and rebuild band marking
+
+Band marking does not work for me. In part 3 (Picture) of a gel page in my
+S1 project, with an experiment type chosen, clicking on the gel picture does
+nothing: no line, no form, no message.
+
+STEP 1: find out why
+Start the app on a test folder, open a gel page in a real browser, click on
+the picture and read the browser console. Tell me in one or two plain
+sentences what was wrong. Also check that the page loads the newest
+annotations.js (add a version number to the script link so the browser
+cannot keep an old copy).
+
+STEP 2: rebuild band marking the way gel software usually does it
+Keep the saved data format (name, position in % of image height, list of
+lanes) so nothing already saved breaks.
+
+1. An explicit button. Add a clear "Add band" button above the picture in
+   part 3. Nothing happens on a plain click on the picture any more.
+2. Add-band mode. After I click "Add band":
+   - the cursor over the picture becomes a crosshair
+   - a horizontal guide line follows the mouse across the picture
+   - a short hint is shown: "Click on the picture at the height of the band"
+   - one click places the line, and the mode ends
+   - Escape or a "Cancel" button leaves the mode without adding a band
+3. A band table next to the picture, one row per band, in top-to-bottom
+   order:
+   - band name dropdown (from the project settings, with "Add new option...")
+   - one tick box per lane, with "all" and "none" buttons
+   - a "Remove" button
+   Hovering or clicking a row highlights its line on the picture, and
+   clicking a line highlights its row.
+4. Moving a band. I can drag a line up or down to correct its position.
+5. Clear messages instead of silence:
+   - if no experiment type is chosen, the "Add band" button is disabled
+     and a note says "Choose an experiment type in part 1 first"
+   - if the gel has no picture, a note says so
+   - a reminder near the table: "Bands are saved when you click Save"
+6. The lines are drawn as an overlay on top of the picture in the page.
+   The image file itself is never changed. Positions must stay correct
+   when the browser window is resized.
+7. "Make annotated image" keeps drawing band ticks and names in the right
+   margin, as now.
+
+STEP 3: prove it works
+Open the page in a real browser and check, on a gel with a picture:
+- "Add band" then a click on the picture adds a line and a table row
+- dragging the line changes its saved position
+- Save, reload: the band is still there
+- "Make annotated image" shows the band name in the right margin
+- the browser console shows no errors
+Tell me the result of each check.
+
+STEP 4: band names in the dropdown
+Change the band names for denaturing S1 gels to this list, in this order:
+  stuck in well
+  double-strand minicircle
+  single-strand minicircle
+  single-strand linear, full length
+  short fragment
+  smear
+"double-strand minicircle" replaces "DS MC (closed circle)".
+"single-strand minicircle" replaces "SS MC (other strand nicked)". Do not
+mention "nick" or "nicked" in that name.
+"single-strand linear, full length" replaces "SS linear, full length".
+Make this change in settings_templates/s1_minicircle.json and in
+/Users/gilithelegend/Desktop/Geli/S1_110bp_minicircle_gels/gel_settings.json
+(change only that settings file there). If any saved gel already uses an
+old band name, show it under the new name. Leave the native library PCR
+band names as they are.
+
+STEP 5: easier saving on the gel page
+1. Add a "Save" button right next to the Name box at the top of part 1.
+   It saves the whole form, the same as the existing Save button.
+2. Keep a Save button always visible: a thin bar fixed to the bottom of
+   the browser window with "Save" and "Make annotated image".
+3. When I change anything and have not saved yet, show "Unsaved changes"
+   in that bar. After saving, show "Saved" for a few seconds.
+4. If I try to leave the page with unsaved changes, ask me to confirm.
+
+Keep the JavaScript short, in the existing file, with a comment above each
+function that I can read out loud. Update the tests, README.md, EXPLAIN.md
+and PROMPTS.md, then commit and push.

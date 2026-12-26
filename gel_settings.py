@@ -49,6 +49,14 @@ def validate_settings(settings: object) -> dict:
         for names in settings["band_names"].values()
     ):
         raise ValueError("Band-name entries must be lists of text.")
+    band_name_aliases = settings.get("band_name_aliases", {})
+    if not isinstance(band_name_aliases, dict) or any(
+        not isinstance(old_name, str)
+        or not isinstance(new_name, str)
+        or not any(new_name in names for names in settings["band_names"].values())
+        for old_name, new_name in band_name_aliases.items()
+    ):
+        raise ValueError("Band-name aliases must point to configured band names.")
 
     for field_list in (settings["gel_fields"], settings["lane_fields"]):
         for field in field_list:
@@ -110,6 +118,7 @@ def validate_settings(settings: object) -> dict:
         raise ValueError("A lane template names a field that is not configured.")
     settings["gel_type_presets"] = gel_type_presets
     settings["band_names_by_experiment"] = band_names_by_experiment
+    settings["band_name_aliases"] = band_name_aliases
     return settings
 
 

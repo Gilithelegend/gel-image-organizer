@@ -1,3 +1,51 @@
+let isDirty = false;
+let isSubmitting = false;
+let savedStatusTimer = null;
+
+// Show that the form has changes which have not been saved.
+function markUnsaved() {
+    if (isSubmitting) {
+        return;
+    }
+    isDirty = true;
+    const status = document.getElementById("save-status");
+    if (status) {
+        status.textContent = "Unsaved changes";
+        status.dataset.state = "dirty";
+    }
+}
+
+// Clear the short saved message after a few seconds.
+function clearSavedStatus() {
+    const status = document.getElementById("save-status");
+    if (!isDirty && status?.dataset.state === "saved") {
+        status.textContent = "";
+        status.dataset.state = "";
+    }
+}
+
+// Show a short confirmation after the server saves the annotation.
+function showSavedStatus() {
+    const status = document.getElementById("save-status");
+    if (!status) {
+        return;
+    }
+    isDirty = false;
+    status.textContent = "Saved";
+    status.dataset.state = "saved";
+    window.clearTimeout(savedStatusTimer);
+    savedStatusTimer = window.setTimeout(clearSavedStatus, 3000);
+}
+
+// Ask before leaving the page if annotation edits are still unsaved.
+function confirmUnsavedNavigation(event) {
+    if (!isDirty || isSubmitting) {
+        return;
+    }
+    event.preventDefault();
+    event.returnValue = "";
+}
+
 // Show the extra text box only when a dropdown's "other" item is selected.
 function updateOtherInput(select) {
     const show = select.value === "__other__";
@@ -19,6 +67,7 @@ function addTag(button) {
         .filter(Boolean);
     if (!currentTags.includes(button.dataset.tag)) {
         input.value = [...currentTags, `#${button.dataset.tag}`].join(" ");
+        markUnsaved();
     }
 }
 
@@ -84,7 +133,11 @@ async function addOption(select) {
 // Handle the two special choices that appear at the end of dropdowns.
 async function changeDropdown(select) {
     if (select.value === "__add_option__") {
+        const previousValue = select.dataset.previousValue || "";
         await addOption(select);
+        if (select.value !== previousValue) {
+            markUnsaved();
+        }
         return;
     }
     updateOtherInput(select);
@@ -128,6 +181,7 @@ function fillAllLanes(control) {
                 `lane_${laneIndex}_${fieldName}`);
         copyControls(sourceControls, targetControls);
     });
+    markUnsaved();
 }
 
 // Fill checked lane rows with one value or one value for each selected row.
@@ -171,6 +225,7 @@ function fillSeries() {
             controls[0].value = value;
         }
     });
+    markUnsaved();
 }
 
 // Fill only blank gel fields when the selected gel type has a preset.
@@ -212,179 +267,375 @@ function applyGelTypePreset(select) {
 let bands = Array.isArray(window.savedBands)
     ? window.savedBands.map(band => ({...band, lanes: [...band.lanes]}))
     : [];
-let currentBandPosition = null;
-let movingBandIndex = null;
+let selectedBandIndex = null;
+let draggedBand = null;
+let dragStartPosition = null;
+let addingBand = false;
 
-// Draw saved band marks, list them, and refresh the hidden form value.
-function renderBands() {
-    const markerLayer = document.getElementById("band-marker-layer");
-    const bandList = document.getElementById("band-list");
-    markerLayer.replaceChildren();
-    bandList.replaceChildren();
-    bands.forEach((band, index) => {
-        const line = document.createElement("div");
-        line.className = "band-line";
-        line.style.top = `${band.position}%`;
-        markerLayer.append(line);
-
-        const item = document.createElement("li");
-        item.append(
-            `${band.name} at ${Number(band.position).toFixed(1)}%; ` +
-            `lanes ${band.lanes.join(", ") || "none"} `
-        );
-        const moveButton = document.createElement("button");
-        moveButton.type = "button";
-        moveButton.textContent = "Move line";
-        moveButton.addEventListener("click", () => moveBand(index));
-        item.append(moveButton);
-        const removeButton = document.createElement("button");
-        removeButton.type = "button";
-        removeButton.textContent = "Remove";
-        removeButton.addEventListener("click", () => removeBand(index));
-        item.append(removeButton);
-        bandList.append(item);
-    });
-    if (currentBandPosition !== null) {
-        const line = document.createElement("div");
-        line.className = "band-line";
-        line.style.top = `${currentBandPosition}%`;
-        markerLayer.append(line);
-    }
-    document.getElementById("bands-json").value = JSON.stringify(bands);
-}
-
-// Remember a band's index until the next image click moves its line.
-function moveBand(index) {
-    movingBandIndex = index;
-    currentBandPosition = null;
-    document.getElementById("band-entry-form").hidden = true;
-    document.getElementById("band-status").textContent =
-        "Click the image where this band line should move.";
-}
-
-// Remove a band from the unsaved form data.
-function removeBand(index) {
-    bands.splice(index, 1);
-    renderBands();
-}
-
-// Position a new band or move the selected band's line.
-function handleBandImageClick(event) {
-    const bounds = event.currentTarget.getBoundingClientRect();
-    currentBandPosition = Math.round(
-        ((event.clientY - bounds.top) / bounds.height) * 1000
-    ) / 10;
-    currentBandPosition = Math.min(100, Math.max(0, currentBandPosition));
-    if (movingBandIndex !== null) {
-        bands[movingBandIndex].position = currentBandPosition;
-        movingBandIndex = null;
-        currentBandPosition = null;
-        document.getElementById("band-status").textContent = "Band line moved.";
-        renderBands();
-        return;
-    }
-    document.querySelectorAll(".band-lane")
-        .forEach(control => { control.checked = true; });
-    document.getElementById("band-entry-form").hidden = false;
-    document.getElementById("band-status").textContent =
-        `Band position: ${currentBandPosition}%. Choose its name and lanes.`;
-    renderBands();
-}
-
-// Add the selected band details to the unsaved form data.
-function saveBand() {
-    const name = document.getElementById("band-name").value;
-    if (currentBandPosition === null) {
-        window.alert("Click the gel image to choose a band position.");
-        return;
-    }
-    if (!name || name === "__add_option__") {
-        window.alert("Choose a band name first.");
-        return;
-    }
-    const lanes = [...document.querySelectorAll(".band-lane:checked")]
-        .map(control => Number(control.value));
-    bands.push({name, position: currentBandPosition, lanes});
-    currentBandPosition = null;
-    document.getElementById("band-entry-form").hidden = true;
-    document.getElementById("band-status").textContent =
-        "Band added. Save the annotation to keep it.";
-    renderBands();
-}
-
-// Tick or untick every lane in the current band editor.
-function setAllBandLanes(checked) {
-    document.querySelectorAll(".band-lane")
-        .forEach(control => { control.checked = checked; });
-}
-
-// Choose the settings-based band-name list for the selected experiment.
-function updateBandNameOptions() {
-    const select = document.getElementById("band-name");
+// Return the band-name list selected by the current experiment type.
+function currentBandCategory() {
     const experimentType = document.getElementById("gel_experiment_type");
-    if (!select || !experimentType) {
+    return window.bandNamesByExperiment?.[experimentType?.value];
+}
+
+// Refresh the hidden band data and the empty-table message.
+function syncBands() {
+    const hiddenInput = document.getElementById("bands-json");
+    if (hiddenInput) {
+        hiddenInput.value = JSON.stringify(bands);
+    }
+    const emptyMessage = document.getElementById("band-empty-message");
+    if (emptyMessage) {
+        emptyMessage.hidden = bands.length > 0;
+    }
+}
+
+// Highlight a band line and its matching table row.
+function selectBand(index) {
+    selectedBandIndex = index;
+    document.querySelectorAll(".band-line").forEach((line, lineIndex) => {
+        line.classList.toggle("selected", lineIndex === index);
+    });
+    document.querySelectorAll("#band-list tr").forEach((row, rowIndex) => {
+        row.classList.toggle("selected", rowIndex === index);
+    });
+}
+
+// Update the band name options after the experiment type changes.
+function updateBandNameOptions() {
+    const addButton = document.getElementById("add-band");
+    if (!addButton) {
         return;
     }
-    const category = window.bandNamesByExperiment?.[experimentType.value];
-    const previousValue = select.value;
-    select.replaceChildren();
-    if (!category) {
-        select.disabled = true;
-        const placeholder = document.createElement("option");
-        placeholder.value = "";
-        placeholder.textContent = "Choose experiment type first";
-        select.add(placeholder);
-        select.dataset.fieldName = "";
-        select.dataset.previousValue = "";
-        return;
+    const hasCategory = Boolean(currentBandCategory());
+    addButton.disabled = !hasCategory;
+    const note = document.getElementById("experiment-type-required");
+    if (note) {
+        note.hidden = hasCategory;
+    } else if (!hasCategory) {
+        const message = document.createElement("span");
+        message.id = "experiment-type-required";
+        message.textContent = "Choose an experiment type in part 1 first";
+        addButton.after(message);
     }
-    select.disabled = false;
-    select.dataset.fieldName = `band_names:${category}`;
-    (window.projectBandNames?.[category] || []).forEach(name => {
+    renderBands();
+}
+
+// Build one band-name dropdown using the project's settings.
+function makeBandNameSelect(band, index) {
+    const select = document.createElement("select");
+    const category = currentBandCategory();
+    select.dataset.fieldName = category ? `band_names:${category}` : "";
+    select.disabled = !category;
+    const names = window.projectBandNames?.[category] || [];
+    names.forEach(name => {
         const option = document.createElement("option");
         option.value = name;
         option.textContent = name;
         select.add(option);
     });
+    if (band.name && !names.includes(band.name)) {
+        const oldName = document.createElement("option");
+        oldName.value = band.name;
+        oldName.textContent = band.name;
+        select.add(oldName);
+    }
     const addOptionItem = document.createElement("option");
     addOptionItem.value = "__add_option__";
     addOptionItem.textContent = "Add new option...";
     select.add(addOptionItem);
-    select.value = [...select.options].some(
-        option => option.value === previousValue
-    ) ? previousValue : select.options[0].value;
+    if (band.name) {
+        select.value = band.name;
+    } else if (names.length) {
+        select.value = names[0];
+    }
     select.dataset.previousValue = select.value;
-}
-
-document.querySelectorAll("select[data-field-name]").forEach(select => {
-    select.dataset.previousValue = select.value;
-    updateOtherInput(select);
-    select.addEventListener("change", () => changeDropdown(select));
-});
-document.getElementById("gel_gel_type")
-    ?.addEventListener("change", event => applyGelTypePreset(event.target));
-updateBandNameOptions();
-document.getElementById("gel_experiment_type")
-    ?.addEventListener("change", updateBandNameOptions);
-document.querySelectorAll(".tag-choice")
-    .forEach(button => button.addEventListener("click", () => addTag(button)));
-document.getElementById("fill-series")
-    ?.addEventListener("click", fillSeries);
-document.querySelectorAll(".all-lanes-row [data-field-key]")
-    .forEach(control => {
-        control.addEventListener("change", () => fillAllLanes(control));
-        if (control.tagName !== "SELECT") {
-            control.addEventListener("input", () => fillAllLanes(control));
+    select.addEventListener("change", async () => {
+        const previousValue = select.dataset.previousValue;
+        await changeDropdown(select);
+        if (select.value !== "__add_option__" && select.value !== previousValue) {
+            bands[index].name = select.value;
+            select.dataset.previousValue = select.value;
+            syncBands();
+            markUnsaved();
         }
     });
-const bandImage = document.getElementById("band-image");
-if (bandImage) {
-    renderBands();
-    bandImage.addEventListener("click", handleBandImageClick);
-    document.getElementById("save-band")
-        .addEventListener("click", saveBand);
-    document.getElementById("tick-all-bands")
-        .addEventListener("click", () => setAllBandLanes(true));
-    document.getElementById("untick-all-bands")
-        .addEventListener("click", () => setAllBandLanes(false));
+    return select;
 }
+
+// Build one table row with editable name and lane checkboxes.
+function makeBandRow(band, index, laneCount) {
+    const row = document.createElement("tr");
+    row.dataset.bandRowIndex = index;
+    row.addEventListener("mouseenter", () => selectBand(index));
+    row.addEventListener("click", () => selectBand(index));
+
+    const nameCell = document.createElement("td");
+    nameCell.append(makeBandNameSelect(band, index));
+    row.append(nameCell);
+
+    for (let lane = 1; lane <= laneCount; lane += 1) {
+        const cell = document.createElement("td");
+        const label = document.createElement("label");
+        label.className = "band-lane-choice";
+        const checkbox = document.createElement("input");
+        checkbox.className = "band-lane";
+        checkbox.type = "checkbox";
+        checkbox.value = lane;
+        checkbox.checked = band.lanes.includes(lane);
+        checkbox.setAttribute("aria-label", `Band is in lane ${lane}`);
+        checkbox.addEventListener("change", () => {
+            band.lanes = [...row.querySelectorAll(".band-lane:checked")]
+                .map(control => Number(control.value));
+            syncBands();
+            markUnsaved();
+        });
+        label.append(checkbox, ` ${lane}`);
+        cell.append(label);
+        row.append(cell);
+    }
+
+    const actions = document.createElement("td");
+    const allButton = document.createElement("button");
+    allButton.type = "button";
+    allButton.textContent = "All";
+    allButton.addEventListener("click", () => setBandLanes(band, row, true));
+    const noneButton = document.createElement("button");
+    noneButton.type = "button";
+    noneButton.textContent = "None";
+    noneButton.addEventListener("click", () => setBandLanes(band, row, false));
+    const removeButton = document.createElement("button");
+    removeButton.type = "button";
+    removeButton.textContent = "Remove";
+    removeButton.addEventListener("click", event => {
+        event.stopPropagation();
+        removeBand(index);
+    });
+    actions.append(allButton, " ", noneButton, " ", removeButton);
+    row.append(actions);
+    return row;
+}
+
+// Tick or untick every lane in one band's table row.
+function setBandLanes(band, row, checked) {
+    row.querySelectorAll(".band-lane").forEach(control => {
+        control.checked = checked;
+    });
+    band.lanes = checked
+        ? [...row.querySelectorAll(".band-lane")].map(control =>
+            Number(control.value))
+        : [];
+    syncBands();
+    markUnsaved();
+}
+
+// Draw percentage-positioned lines and render the lane table.
+function renderBands() {
+    const markerLayer = document.getElementById("band-marker-layer");
+    const bandList = document.getElementById("band-list");
+    if (!markerLayer || !bandList) {
+        return;
+    }
+    const previouslySelected = bands[selectedBandIndex] || null;
+    bands.sort((left, right) => left.position - right.position);
+    selectedBandIndex = previouslySelected
+        ? bands.indexOf(previouslySelected)
+        : null;
+    markerLayer.replaceChildren();
+    bandList.replaceChildren();
+    const laneCount = Number(
+        document.getElementById("band-editor").dataset.laneCount
+    );
+    bands.forEach((band, index) => {
+        const line = document.createElement("div");
+        line.className = "band-line";
+        line.dataset.bandIndex = index;
+        line.style.top = `${band.position}%`;
+        line.setAttribute("role", "button");
+        line.setAttribute("aria-label", `${band.name}, band line`);
+        line.addEventListener("pointerdown", event => startBandDrag(event, band));
+        line.addEventListener("mouseenter", () => selectBand(index));
+        markerLayer.append(line);
+        bandList.append(makeBandRow(band, index, laneCount));
+    });
+    if (selectedBandIndex !== null && selectedBandIndex < bands.length) {
+        selectBand(selectedBandIndex);
+    }
+    syncBands();
+}
+
+// Remove a band from the unsaved annotation.
+function removeBand(index) {
+    bands.splice(index, 1);
+    selectedBandIndex = null;
+    renderBands();
+    markUnsaved();
+}
+
+// Convert a pointer position to a percentage of the displayed picture.
+function bandPositionFromPointer(event) {
+    const bounds = document.getElementById("band-image-wrapper")
+        .getBoundingClientRect();
+    return Math.min(100, Math.max(
+        0,
+        ((event.clientY - bounds.top) / bounds.height) * 100
+    ));
+}
+
+// Start dragging a saved band line to a new height.
+function startBandDrag(event, band) {
+    if (event.button !== 0) {
+        return;
+    }
+    if (addingBand) {
+        cancelBandPlacement();
+    }
+    event.preventDefault();
+    draggedBand = band;
+    dragStartPosition = band.position;
+    selectedBandIndex = bands.indexOf(band);
+    selectBand(selectedBandIndex);
+    event.currentTarget.setPointerCapture(event.pointerId);
+}
+
+// Move a band line or the guide line with the pointer.
+function handlePicturePointerMove(event) {
+    const position = bandPositionFromPointer(event);
+    if (draggedBand) {
+        draggedBand.position = position;
+        const line = document.querySelector(
+            `.band-line[data-band-index="${bands.indexOf(draggedBand)}"]`
+        );
+        if (line) {
+            line.style.top = `${position}%`;
+        }
+        return;
+    }
+    if (addingBand) {
+        document.getElementById("band-guide-line").style.top = `${position}%`;
+    }
+}
+
+// Finish a drag, order the table, and mark moved bands as unsaved.
+function finishBandDrag() {
+    if (!draggedBand) {
+        return;
+    }
+    const moved = draggedBand.position !== dragStartPosition;
+    bands.sort((left, right) => left.position - right.position);
+    selectedBandIndex = bands.indexOf(draggedBand);
+    draggedBand = null;
+    dragStartPosition = null;
+    renderBands();
+    if (moved) {
+        markUnsaved();
+    }
+}
+
+// Turn on the explicit mode for adding a band line.
+function startBandPlacement() {
+    if (!currentBandCategory()) {
+        return;
+    }
+    addingBand = true;
+    document.getElementById("band-image-wrapper")
+        .classList.add("add-band-mode");
+    document.getElementById("cancel-band").hidden = false;
+    document.getElementById("band-mode-hint").hidden = false;
+}
+
+// Leave band-placement mode without adding a band.
+function cancelBandPlacement() {
+    addingBand = false;
+    document.getElementById("band-image-wrapper")
+        .classList.remove("add-band-mode");
+    document.getElementById("cancel-band").hidden = true;
+    document.getElementById("band-mode-hint").hidden = true;
+}
+
+// Add a band at the clicked picture height and end placement mode.
+function handlePictureClick(event) {
+    if (!addingBand || event.target.closest(".band-line")) {
+        return;
+    }
+    const category = currentBandCategory();
+    const names = window.projectBandNames?.[category] || [];
+    if (!names.length) {
+        return;
+    }
+    const laneCount = Number(
+        document.getElementById("band-editor").dataset.laneCount
+    );
+    const band = {
+        name: names[0],
+        position: bandPositionFromPointer(event),
+        lanes: Array.from({length: laneCount}, (_, index) => index + 1)
+    };
+    bands.push(band);
+    selectedBandIndex = bands.length - 1;
+    cancelBandPlacement();
+    renderBands();
+    markUnsaved();
+}
+
+// Cancel placement mode when the Escape key is pressed.
+function handleBandKeydown(event) {
+    if (event.key === "Escape" && addingBand) {
+        cancelBandPlacement();
+    }
+}
+
+// Initialize dropdowns, saving status, and band-editor interactions.
+function initializeAnnotationPage() {
+    document.querySelectorAll("select[data-field-name]").forEach(select => {
+        select.dataset.previousValue = select.value;
+        updateOtherInput(select);
+        select.addEventListener("change", () => changeDropdown(select));
+    });
+    document.getElementById("gel_gel_type")
+        ?.addEventListener("change", event => applyGelTypePreset(event.target));
+    document.getElementById("gel_experiment_type")
+        ?.addEventListener("change", updateBandNameOptions);
+    document.querySelectorAll(".tag-choice")
+        .forEach(button => button.addEventListener("click", () => addTag(button)));
+    document.getElementById("fill-series")
+        ?.addEventListener("click", fillSeries);
+    document.querySelectorAll(".all-lanes-row [data-field-key]")
+        .forEach(control => {
+            control.addEventListener("change", () => fillAllLanes(control));
+            if (control.tagName !== "SELECT") {
+                control.addEventListener("input", () => fillAllLanes(control));
+            }
+        });
+
+    const form = document.getElementById("annotation-form");
+    form?.addEventListener("input", markUnsaved);
+    form?.addEventListener("change", markUnsaved);
+    form?.addEventListener("submit", () => { isSubmitting = true; });
+    window.addEventListener("beforeunload", confirmUnsavedNavigation);
+    if (document.getElementById("save-status")?.dataset.state === "saved") {
+        showSavedStatus();
+    }
+
+    const bandImage = document.getElementById("band-image");
+    if (!bandImage) {
+        return;
+    }
+    renderBands();
+    updateBandNameOptions();
+    document.getElementById("add-band")
+        .addEventListener("click", startBandPlacement);
+    document.getElementById("cancel-band")
+        .addEventListener("click", cancelBandPlacement);
+    document.getElementById("band-marker-layer")
+        .addEventListener("click", handlePictureClick);
+    document.getElementById("band-image-wrapper")
+        .addEventListener("pointermove", handlePicturePointerMove);
+    document.getElementById("band-image-wrapper")
+        .addEventListener("pointerup", finishBandDrag);
+    document.getElementById("band-image-wrapper")
+        .addEventListener("pointercancel", finishBandDrag);
+    document.addEventListener("keydown", handleBandKeydown);
+}
+
+initializeAnnotationPage();

@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <title>{{ gel.display_name }}</title>
     <style>
-        body { font-family: sans-serif; margin: 2rem; }
+        body { font-family: sans-serif; margin: 2rem; padding-bottom: 5rem; }
         main { display: grid; gap: 1.5rem; }
         img { max-width: 100%; height: auto; }
         label { display: block; margin: 0.6rem 0 0.2rem; }
@@ -18,16 +18,37 @@
         fieldset { border: 0; padding: 0; }
         .lane-tools { margin: 1rem 0; }
         .lane-table-wrap { overflow-x: auto; margin: 1rem 0; }
-        #band-image-wrapper { position: relative; display: inline-block; max-width: 100%; }
-        #band-image { display: block; cursor: crosshair; }
-        #band-marker-layer { position: absolute; inset: 0; pointer-events: none; }
-        .band-line { position: absolute; left: 0; right: 0; height: 2px; background: #d00; }
-        .band-choice { display: inline-block; margin-right: 0.6rem; }
+        .gel-name-row { display: flex; align-items: end; gap: 0.75rem; }
+        .gel-name-row .gel-field { flex: 1; }
+        .band-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 1fr); gap: 1rem; align-items: start; }
+        #band-image-wrapper { position: relative; display: block; width: fit-content; max-width: 100%; }
+        #band-image { display: block; max-width: 100%; cursor: default; pointer-events: none; }
+        #band-marker-layer { position: absolute; inset: 0; cursor: default; }
+        #band-image-wrapper.add-band-mode, #band-image-wrapper.add-band-mode #band-marker-layer { cursor: crosshair; }
+        .band-line { position: absolute; left: 0; right: 0; height: 2px; background: #d00; cursor: ns-resize; transform: translateY(-50%); touch-action: none; }
+        .band-line.selected { height: 3px; background: #005fcc; }
+        .band-guide-line { display: none; position: absolute; left: 0; right: 0; border-top: 1px dashed #111; pointer-events: none; transform: translateY(-50%); }
+        #band-image-wrapper.add-band-mode .band-guide-line { display: block; }
+        #band-table-wrap { overflow: auto; max-height: 70vh; }
+        #band-table { min-width: 100%; }
+        #band-table td { min-width: 0; text-align: center; }
+        #band-table select { min-width: 10rem; }
+        #band-table tr.selected { background: #fff3cd; }
+        .band-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+        .band-lane-choice { display: block; }
+        #save-bar { position: fixed; z-index: 10; bottom: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.65rem 2rem; border-top: 1px solid #888; background: #fff; box-shadow: 0 -2px 6px #0002; }
+        #save-status[data-state="dirty"] { color: #9a3b00; font-weight: bold; }
+        #save-status[data-state="saved"] { color: #176b2c; }
+        .save-actions { display: flex; gap: 0.5rem; }
         table { border-collapse: collapse; }
         th, td { border: 1px solid #ccc; padding: 0.35rem; text-align: left; }
         td { min-width: 10rem; }
         .part { border-top: 1px solid #ccc; padding-top: 0.5rem; }
-        @media (max-width: 800px) { body { margin: 1rem; } }
+        @media (max-width: 800px) {
+            body { margin: 1rem; }
+            .band-layout { grid-template-columns: 1fr; }
+            #save-bar { padding: 0.65rem 1rem; }
+        }
     </style>
 </head>
 <body data-project="{{ gel.project }}">
@@ -54,7 +75,6 @@
             <p>No previous notes.</p>
         {% endfor %}
     </details>
-    {% if saved %}<p role="status">Annotation saved.</p>{% endif %}
     {% if defaults_saved %}<p role="status">Project defaults saved.</p>{% endif %}
     {% if preset_saved %}<p role="status">Gel-type preset saved.</p>{% endif %}
 
@@ -69,9 +89,12 @@
                 <h2>1. Gel</h2>
                 {% for field in gel_fields %}
                     {% if field.name == "details" %}
-                        <div class="gel-field">
-                            <label for="gel_{{ field.name }}">Name</label>
-                            {{ fields.field_control(field, annotation.gel.get(field.name, ""), "gel_" ~ field.name) }}
+                        <div class="gel-name-row">
+                            <div class="gel-field">
+                                <label for="gel_{{ field.name }}">Name</label>
+                                {{ fields.field_control(field, annotation.gel.get(field.name, ""), "gel_" ~ field.name) }}
+                            </div>
+                            <button type="submit" id="top-save">Save</button>
                         </div>
                     {% endif %}
                 {% endfor %}
@@ -174,52 +197,50 @@
                 <p>{{ gel.date }} {{ gel.time }} · {{ gel.channel or "no channel" }}</p>
                 <h3>Original gel</h3>
                 {% if gel.preview %}
-                    <div id="band-image-wrapper">
-                        <img id="band-image"
-                             src="{{ url_for('gel_image', gel_id=gel.id) }}"
-                             alt="Original gel">
-                        <div id="band-marker-layer" aria-hidden="true"></div>
-                    </div>
-                    {% if band_names_by_experiment %}
-                        <section id="band-editor" data-lane-count="{{ lanes|length }}">
-                            <p id="band-status">Click the gel image to position a band.</p>
-                            <div id="band-entry-form" hidden>
-                                <label for="band-name">Band name</label>
-                                <select id="band-name"
-                                        data-field-name="band_names:{{ band_category }}"
-                                        {% if not band_category %}disabled{% endif %}>
-                                    {% for name in band_names %}
-                                        <option value="{{ name }}">{{ name }}</option>
-                                    {% endfor %}
-                                    {% if band_category %}
-                                        <option value="__add_option__">Add new option...</option>
-                                    {% else %}
-                                        <option value="">Choose experiment type first</option>
-                                    {% endif %}
-                                </select>
-                                <p>Which lanes have this band?</p>
-                                <div id="band-lane-choices">
-                                    {% for lane in lanes %}
-                                        <label class="band-choice">
-                                            <input class="band-lane" type="checkbox"
-                                                   value="{{ loop.index }}" checked>
-                                            {{ loop.index }}
-                                        </label>
-                                    {% endfor %}
-                                </div>
-                                <button type="button" id="tick-all-bands">Tick all</button>
-                                <button type="button" id="untick-all-bands">Untick all</button>
-                                <button type="button" id="save-band">Add band</button>
+                    <div class="band-layout">
+                        <div>
+                            <div id="band-image-wrapper">
+                                <img id="band-image"
+                                     src="{{ url_for('gel_image', gel_id=gel.id) }}"
+                                     alt="Original gel">
+                                <div id="band-marker-layer" aria-label="Band positions"></div>
+                                <div id="band-guide-line" class="band-guide-line"></div>
                             </div>
-                            <h4>Marked bands</h4>
-                            <ul id="band-list"></ul>
+                            <div class="band-controls">
+                                <button type="button" id="add-band"
+                                        {% if not band_category %}disabled{% endif %}>
+                                    Add band
+                                </button>
+                                <button type="button" id="cancel-band" hidden>Cancel</button>
+                                <span id="band-mode-hint" hidden>
+                                    Click on the picture at the height of the band
+                                </span>
+                                {% if not band_category %}
+                                    <span id="experiment-type-required">
+                                        Choose an experiment type in part 1 first
+                                    </span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <section id="band-editor" data-lane-count="{{ lanes|length }}">
+                            <p>Bands are saved when you click Save.</p>
+                            <div id="band-table-wrap">
+                                <table id="band-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Band name</th>
+                                            {% for lane in lanes %}<th>Lane {{ loop.index }}</th>{% endfor %}
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="band-list"></tbody>
+                                </table>
+                            </div>
+                            <p id="band-empty-message">No bands marked yet.</p>
                         </section>
-                    {% endif %}
-                    <button type="submit"
-                            formaction="{{ url_for('make_annotated_image', gel_id=gel.id) }}"
-                            formnovalidate>Make annotated image</button>
+                    </div>
                 {% else %}
-                    <p>no preview</p>
+                    <p id="no-band-picture">No picture is available for this gel.</p>
                 {% endif %}
                 {% if gel.annotated_preview %}
                     <h3>Annotated copy</h3>
@@ -236,13 +257,26 @@
                 </ul>
             </section>
         </main>
-        <button type="submit">Save annotation</button>
         <button type="submit"
                 formaction="{{ url_for('save_project_defaults', gel_id=gel.id) }}"
                 formnovalidate>Save these gel values as project defaults</button>
         <button type="submit"
                 formaction="{{ url_for('save_gel_type_preset', gel_id=gel.id) }}"
                 formnovalidate>Save these values as the preset for this gel type</button>
+        <div id="save-bar">
+            <span id="save-status" role="status" aria-live="polite"
+                  data-state="{{ 'saved' if saved else '' }}">
+                {{ "Saved" if saved else "" }}
+            </span>
+            <div class="save-actions">
+                <button type="submit" id="bottom-save">Save</button>
+                <button type="submit" id="make-annotated-image"
+                        formaction="{{ url_for('make_annotated_image', gel_id=gel.id) }}"
+                        formnovalidate {% if not gel.preview %}disabled{% endif %}>
+                    Make annotated image
+                </button>
+            </div>
+        </div>
     </form>
 
     <form method="post" enctype="multipart/form-data"
@@ -258,6 +292,6 @@
         window.bandNamesByExperiment = {{ band_names_by_experiment | tojson }};
         window.projectBandNames = {{ settings.band_names | tojson }};
     </script>
-    <script src="{{ url_for('static', filename='annotations.js') }}"></script>
+    <script src="{{ url_for('static', filename='annotations.js', v='3') }}"></script>
 </body>
 </html>

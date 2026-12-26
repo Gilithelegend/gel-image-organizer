@@ -77,7 +77,7 @@
     "library PCR check": ["lane_role", "template", "dilution", "pcr_cycles", "index_pair", "clean_up"]
   },
   "band_names": {
-    "denaturing_s1": ["stuck in well", "DS MC (closed circle)", "SS MC (other strand nicked)", "SS linear, full length", "short fragment", "smear"],
+    "denaturing_s1": ["stuck in well", "double-strand minicircle", "single-strand minicircle", "single-strand linear, full length", "short fragment", "smear"],
     "native_library_pcr": ["library product (~170 bp)", "higher bands", "primers or primer dimer", "ladder band (size)"]
   },
   "band_names_by_experiment": {
@@ -88,5 +88,10 @@
     "gel purification": "denaturing_s1",
     "library PCR check": "native_library_pcr",
     "other": "denaturing_s1"
+  },
+  "band_name_aliases": {
+    "DS MC (closed circle)": "double-strand minicircle",
+    "SS MC (other strand nicked)": "single-strand minicircle",
+    "SS linear, full length": "single-strand linear, full length"
   }
 }

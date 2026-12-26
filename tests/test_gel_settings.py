@@ -34,6 +34,20 @@ def test_copy_project_settings_template(tmp_path):
     assert settings["band_names_by_experiment"]["library PCR check"] == (
         "native_library_pcr"
     )
+    assert settings["band_names"]["denaturing_s1"] == [
+        "stuck in well",
+        "double-strand minicircle",
+        "single-strand minicircle",
+        "single-strand linear, full length",
+        "short fragment",
+        "smear",
+    ]
+    assert settings["band_names"]["native_library_pcr"] == [
+        "library product (~170 bp)",
+        "higher bands",
+        "primers or primer dimer",
+        "ladder band (size)",
+    ]
     assert settings["gel_type_presets"]["denaturing"] == {
         "acrylamide_percent": 10,
         "pre_run": "1 hour",
@@ -85,6 +99,58 @@ def test_band_name_templates_are_validated(tmp_path):
         assert "Band-name templates" in str(error)
     else:
         raise AssertionError("Invalid band-name lists should be rejected.")
+
+
+# Display older saved S1 band names with current labels without rewriting notes.
+def test_old_band_names_load_with_current_labels(tmp_path):
+    settings = load_settings(TEMPLATES / "s1_minicircle.json")
+    notes_path = tmp_path / "old-bands.json"
+    old_notes = {
+        "gel": {"lane_count": 10},
+        "bands": [
+            {"name": "DS MC (closed circle)", "position": 25, "lanes": [1, 4]},
+            {
+                "name": "SS MC (other strand nicked)",
+                "position": 50,
+                "lanes": [2],
+            },
+            {
+                "name": "SS linear, full length",
+                "position": 75,
+                "lanes": [3],
+            },
+        ],
+    }
+    notes_path.write_text(json.dumps(old_notes), encoding="utf-8")
+    original_notes = notes_path.read_text(encoding="utf-8")
+
+    annotation = load_annotation(notes_path, settings)
+
+    assert annotation["bands"] == [
+        {"name": "double-strand minicircle", "position": 25.0, "lanes": [1, 4]},
+        {"name": "single-strand minicircle", "position": 50.0, "lanes": [2]},
+        {
+            "name": "single-strand linear, full length",
+            "position": 75.0,
+            "lanes": [3],
+        },
+    ]
+    assert notes_path.read_text(encoding="utf-8") == original_notes
+
+
+# Reject old-band aliases that point outside all configured band lists.
+def test_band_name_aliases_are_validated(tmp_path):
+    settings = load_settings(TEMPLATES / "s1_minicircle.json")
+    settings["band_name_aliases"]["old name"] = "missing band"
+    settings_path = tmp_path / "bad-aliases.json"
+    settings_path.write_text(json.dumps(settings), encoding="utf-8")
+
+    try:
+        load_settings(settings_path)
+    except ValueError as error:
+        assert "aliases" in str(error)
+    else:
+        raise AssertionError("Invalid band-name aliases should be rejected.")
 
 
 # Keep old notes and titles readable while supplying default lane rows.

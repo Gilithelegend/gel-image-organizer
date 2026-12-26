@@ -93,6 +93,13 @@ def test_legacy_notes_remain_visible(tmp_path):
     assert b"Old note remains visible" in response.data
     assert b"old data ignored" not in response.data
     assert b"Linked scans" not in response.data
+    assert re.search(rb'id="add-band"\s+disabled', response.data)
+    assert b"Choose an experiment type in part 1 first" in response.data
+    assert b"No picture is available for this gel." not in response.data
+    assert b'id="top-save"' in response.data
+    assert b'id="bottom-save"' in response.data
+    assert b"Unsaved changes" not in response.data
+    assert b"annotations.js?v=3" in response.data
 
 
 # Show gels newest first with automatic names and separate scan metadata.
@@ -850,13 +857,16 @@ def test_band_marks_save_export_and_render_in_margin(tmp_path):
     )
     gel_url = "/gel/Project/LAB%202026-12-25%2010h11m12s"
     page = client.get(gel_url)
-    assert b"Tick all" in page.data
-    assert b"Untick all" in page.data
-    assert b"Add new option..." in page.data
+    assert b'id="add-band"' in page.data
+    assert b"Add band" in page.data
+    assert b"Click on the picture at the height of the band" in page.data
+    assert b"Bands are saved when you click Save." in page.data
+    assert b'id="band-table"' in page.data
+    assert b"Click the gel image to position a band." not in page.data
     assert b'"S1 time course": "denaturing_s1"' in page.data
 
     bands = [
-        {"name": "DS MC (closed circle)", "position": 50, "lanes": [1, 3]},
+        {"name": "double-strand minicircle", "position": 50, "lanes": [1, 3]},
         {"name": "smear", "position": 70, "lanes": [2]},
     ]
     settings = load_settings(project_folder / "gel_settings.json")
@@ -871,21 +881,20 @@ def test_band_marks_save_export_and_render_in_margin(tmp_path):
 
     assert response.status_code == 302
     assert saved["bands"] == [
-        {"name": "DS MC (closed circle)", "position": 50.0, "lanes": [1, 3]},
+        {"name": "double-strand minicircle", "position": 50.0, "lanes": [1, 3]},
         {"name": "smear", "position": 70.0, "lanes": [2]},
     ]
     saved_page = client.get(response.headers["Location"])
-    assert b'data-field-name="band_names:denaturing_s1"' in saved_page.data
-    assert b"DS MC (closed circle)" in saved_page.data
+    assert b"double-strand minicircle" in saved_page.data
     exported = client.get("/export.csv")
     rows = list(
         csv.DictReader(
             exported.data.decode("utf-8-sig").splitlines()
         )
     )
-    assert rows[0]["bands"] == "DS MC (closed circle)"
+    assert rows[0]["bands"] == "double-strand minicircle"
     assert rows[1]["bands"] == "smear"
-    assert rows[2]["bands"] == "DS MC (closed circle)"
+    assert rows[2]["bands"] == "double-strand minicircle"
     assert rows[3]["bands"] == ""
 
     image_response = client.post(gel_url + "/annotated", data=form)

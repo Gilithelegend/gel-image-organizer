@@ -140,13 +140,20 @@ The "Make annotated image" button uses Pillow to create a new PNG beside the
 gel files. It adds a white strip above a copy of the preview, places rotated
 lane labels using the first/last lane percentages, and writes the display name
 and original filename in small text at the bottom. The original JPEG or TIF
-is only read and is never modified. Click the original gel image to mark
-bands, choose a configured name and lanes, then save the annotation. All lanes
-start ticked; the editor also has tick-all, untick-all, move-line, and remove
-controls. The generated copy shows band ticks and names in a white margin to
-the right of the gel; it does not draw a line over the source image. You can upload your
-own PNG or JPG to replace that app-owned `<gel name>.annotated.png` copy. The
-list scanner recognizes the generated copy as belonging to its gel.
+is only read and is never modified. To mark a band, first choose an experiment
+type and click "Add band". A crosshair and guide line help place it with one
+click; Escape or Cancel leaves placement mode. A plain click does nothing.
+The table beside the picture has a settings-based name dropdown and a checkbox
+for every lane; new bands start with every lane checked, and All/None buttons
+change the lane selection. Drag a line to move it. Selecting a table row or
+line highlights both. Bands are saved with the rest of the form. A Save button
+is next to Name and a fixed bar at the bottom also provides Save and Make
+annotated image. The bar shows unsaved changes and confirms before leaving
+with edits; after a save it briefly shows Saved. The generated copy shows band
+ticks and names in a white margin to the right of the gel; it does not draw a
+line over the source image. You can upload your own PNG or JPG to replace that
+app-owned `<gel name>.annotated.png` copy. The list scanner recognizes the
+generated copy as belonging to its gel.
 
 ## Project settings
 
@@ -162,12 +169,16 @@ dropdown, checkbox list, or text area. Add or edit an item in an `options`
 array to change a dropdown choice. `lane_fields_by_experiment` lists the lane
 field names shown for each experiment type. `band_names` holds the available
 band names, and `band_names_by_experiment` connects each experiment type to
-one of those lists. `field_defaults` has `gel` and
-`lane` objects whose keys are field names; project defaults are applied to
-gels that do not yet have an annotation. The button on a gel page saves its
-gel values and first-lane values there. Each field dropdown has "Other..." and
-"Add new option..." as its last choices. Selecting Other reveals a text box
-for an unlisted value.
+one of those lists. The S1 template's denaturing names are `stuck in well`,
+`double-strand minicircle`, `single-strand minicircle`, `single-strand linear, full length`,
+`short fragment`, and `smear`; its native library PCR names are unchanged.
+`band_name_aliases` maps old saved S1 names to their current display names
+when notes load, without rewriting the notes JSON. `field_defaults` has `gel`
+and `lane` objects whose keys are field names; project defaults are applied
+to gels that do not yet have an annotation. The button on a gel page saves
+its gel values and first-lane values there. Each field dropdown has "Other..."
+and "Add new option..." as its last choices. Selecting Other reveals a text
+box for an unlisted value.
 
 `gel_type_presets` maps each gel type to values for other gel-level fields.
 The S1 template starts with a denaturing preset of 10% acrylamide, a 1-hour
