@@ -1,8 +1,9 @@
-from io import BytesIO
+from io import BytesIO, StringIO
 import csv
 import json
 from pathlib import Path
 import re
+from zipfile import ZipFile
 
 from app import create_app
 from gel_scanner import scan_gel_folder
@@ -100,6 +101,9 @@ def test_gel_list_shows_gels_and_default_sort():
     page = response.get_data(as_text=True)
 
     assert response.status_code == 200
+    assert "Download import template" in page
+    assert "Import annotations" in page
+    assert 'name="annotations"' in page
     assert page.index("2026-12-24") < page.index("2026-12-23")
     assert "No JPEG or TIF found. Export one from the imager software." in page
     assert "Fluorescein" in page
@@ -286,6 +290,163 @@ def test_hidden_gels_are_excluded_and_can_be_shown(tmp_path):
     client.post(gel_url + "/visibility")
     assert json.loads(hidden_notes_path.read_text(encoding="utf-8")) == original_notes
     assert (hidden_image.read_bytes(), visible_image.read_bytes()) == image_bytes
+
+
+# Include unannotated gels and their settings choices in the import template.
+def test_import_template_includes_every_visible_gel_and_allowed_values(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    write_test_jpeg(project_folder / "LAB 2026-12-25 10h11m12s.jpg")
+    write_test_jpeg(project_folder / "LAB 2026-12-26 10h11m13s.jpg")
+    app = create_app(tmp_path)
+    app.config["TESTING"] = True
+    client = app.test_client()
+    client.post(
+        "/project/Project/settings", data={"template": "s1_minicircle.json"}
+    )
+
+    response = client.get("/import-template.zip")
+
+    assert response.status_code == 200
+    with ZipFile(BytesIO(response.data)) as archive:
+        assert set(archive.namelist()) == {
+            "gel_annotations.csv",
+            "allowed_values.txt",
+        }
+        rows = list(
+            csv.DictReader(
+                StringIO(archive.read("gel_annotations.csv").decode("utf-8-sig"))
+            )
+        )
+        allowed_values = archive.read("allowed_values.txt").decode("utf-8")
+    assert len(rows) == 20
+    assert len({row["original_files"] for row in rows}) == 2
+    assert "Minicircle label (minicircle_label)" in allowed_values
+    assert "fluorescein-labeled" in allowed_values
+
+
+# Preview and apply imports without overwriting existing fields or touching images.
+def test_import_preview_apply_conflicts_custom_values_and_overwrite(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    image_path = project_folder / "LAB 2026-12-25 10h11m12s.jpg"
+    write_test_jpeg(image_path)
+    original_image = image_path.read_bytes()
+    notes_path = project_folder / "LAB 2026-12-25 10h11m12s.json"
+    original_notes = {
+        "gel": {
+            "details": "Keep this name",
+            "running_buffer": "TB",
+            "lane_count": 10,
+        },
+        "lanes": [{"minicircle": "HA_6"}],
+        "bands": [{"name": "old band", "position": 50, "lanes": [1]}],
+        "tags": ["existing"],
+    }
+    notes_path.write_text(json.dumps(original_notes), encoding="utf-8")
+    app = create_app(tmp_path)
+    app.config["TESTING"] = True
+    client = app.test_client()
+    client.post(
+        "/project/Project/settings", data={"template": "s1_minicircle.json"}
+    )
+    settings_path = project_folder / "gel_settings.json"
+    original_settings = settings_path.read_bytes()
+
+    export = client.get("/export.csv")
+    rows = list(
+        csv.DictReader(StringIO(export.data.decode("utf-8-sig")))
+    )
+    for index, row in enumerate(rows):
+        row["gel_details"] = "Imported name"
+        row["gel_running_buffer"] = "TBE" if index == 0 else "TB"
+        row["gel_quality_flags"] = '["custom flag"]'
+        row["lane_minicircle"] = "Custom circle" if index < 2 else ""
+        row["tags"] = "#imported"
+        row["bands"] = "not imported"
+        row["display_name"] = "not imported"
+        row["date"] = "1900-01-01"
+    rows.append(
+        dict(rows[0], project="Missing", original_files="missing.jpg")
+    )
+    output = StringIO(newline="")
+    writer = csv.DictWriter(output, fieldnames=rows[0].keys())
+    writer.writeheader()
+    writer.writerows(rows)
+    upload_bytes = output.getvalue().encode("utf-8")
+    preview = client.post(
+        "/import/annotations",
+        data={"annotations": (BytesIO(upload_bytes), "changes.csv")},
+        content_type="multipart/form-data",
+    )
+
+    assert preview.status_code == 200
+    assert b"Rows that match no gel" in preview.data
+    assert b"missing.jpg" in preview.data
+    assert b"Running buffer" in preview.data
+    assert b"Custom circle" in preview.data
+    assert b"Fields to change" in preview.data
+    assert json.loads(notes_path.read_text(encoding="utf-8")) == original_notes
+    token = re.search(rb'name="token" value="([^"]+)"', preview.data).group(1)
+
+    applied = client.post("/import/apply", data={"token": token.decode("ascii")})
+
+    assert applied.status_code == 302
+    saved = json.loads(notes_path.read_text(encoding="utf-8"))
+    assert saved["gel"]["details"] == "Keep this name"
+    assert saved["gel"]["running_buffer"] == "TB"
+    assert saved["gel"]["quality_flags"] == ["custom flag"]
+    assert saved["lanes"][0]["minicircle"] == "HA_6"
+    assert saved["lanes"][1]["minicircle"] == "Custom circle"
+    assert saved["bands"] == original_notes["bands"]
+    assert saved["tags"] == ["existing", "needs-review"]
+    gel_page = client.get(
+        "/gel/Project/LAB%202026-12-25%2010h11m12s"
+    ).data
+    assert b'value="__other__" selected>Other...</option>' in gel_page
+    assert b'value="Custom circle"' in gel_page
+    assert b'name="other_gel_quality_flags"' in gel_page
+    assert b'value="custom flag"' in gel_page
+    assert image_path.read_bytes() == original_image
+    assert settings_path.read_bytes() == original_settings
+    assert not list(project_folder.glob("*.annotated.png"))
+
+    overwrite_rows = list(
+        csv.DictReader(
+            StringIO(client.get("/export.csv").data.decode("utf-8-sig"))
+        )
+    )
+    for row in overwrite_rows:
+        row["gel_details"] = "Overwritten name"
+        row["gel_running_buffer"] = "TBE"
+    overwrite_output = StringIO(newline="")
+    overwrite_writer = csv.DictWriter(
+        overwrite_output, fieldnames=overwrite_rows[0].keys()
+    )
+    overwrite_writer.writeheader()
+    overwrite_writer.writerows(overwrite_rows)
+    overwrite_preview = client.post(
+        "/import/annotations",
+        data={
+            "annotations": (
+                BytesIO(overwrite_output.getvalue().encode("utf-8")),
+                "overwrite.csv",
+            ),
+            "overwrite_existing": "yes",
+        },
+        content_type="multipart/form-data",
+    )
+    overwrite_token = re.search(
+        rb'name="token" value="([^"]+)"', overwrite_preview.data
+    ).group(1)
+    assert b"Existing values will be overwritten." in overwrite_preview.data
+    assert client.post(
+        "/import/apply", data={"token": overwrite_token.decode("ascii")}
+    ).status_code == 302
+    overwritten = json.loads(notes_path.read_text(encoding="utf-8"))
+    assert overwritten["gel"]["details"] == "Overwritten name"
+    assert overwritten["gel"]["running_buffer"] == "TBE"
+    assert overwritten["tags"] == ["existing", "needs-review"]
 
 
 # Hiding an unannotated gel creates only its hidden mark, not a fake annotation.

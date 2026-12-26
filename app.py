@@ -3,6 +3,8 @@ import csv
 import io
 import json
 import math
+import secrets
+import zipfile
 from pathlib import Path
 
 from flask import (
@@ -30,6 +32,13 @@ from gel_annotations import (
     set_gel_hidden,
 )
 from gel_image import create_annotated_image, save_uploaded_annotated_image
+from gel_import import (
+    apply_import_group,
+    make_allowed_values_text,
+    make_import_plan,
+    gel_original_names,
+    read_import_csv,
+)
 from gel_scanner import scan_gel_folder
 from gel_settings import (
     add_dropdown_option,
@@ -41,6 +50,24 @@ from gel_settings import (
 
 
 SETTINGS_FILENAME = "gel_settings.json"
+
+
+# Turn export rows into the shared UTF-8 CSV format.
+def export_csv_bytes(gels: list[dict], settings_by_project: dict) -> bytes:
+    headers, rows = make_export_rows(gels, settings_by_project)
+    output = io.StringIO(newline="")
+    writer = csv.DictWriter(output, fieldnames=headers)
+    writer.writeheader()
+    for row in rows:
+        writer.writerow(
+            {
+                key: json.dumps(value, ensure_ascii=False)
+                if isinstance(value, (list, dict))
+                else value
+                for key, value in row.items()
+            }
+        )
+    return output.getvalue().encode("utf-8-sig")
 
 
 # Find one gel in the current scan by its generated ID.
@@ -101,9 +128,13 @@ def add_gel_annotation(gel: dict, settings: dict | None) -> dict:
     return gel
 
 
-# Read all gels and cache each project's optional settings file.
-def load_gels(main_folder: Path) -> tuple[list[dict], list[dict], dict[str, dict]]:
-    gels, unrecognized = scan_gel_folder(main_folder)
+# Read gels, optionally creating previews, and cache project settings.
+def load_gels(
+    main_folder: Path, generate_previews: bool = True
+) -> tuple[list[dict], list[dict], dict[str, dict | None]]:
+    gels, unrecognized = scan_gel_folder(
+        main_folder, generate_previews=generate_previews
+    )
     settings_by_project = {}
     for gel in gels:
         project = gel["project"]
@@ -171,6 +202,12 @@ def read_field_value(field: dict, form, field_name: str):
         invalid = set(selected) - set(field["options"])
         if invalid:
             raise ValueError(f"Choose valid values for {field['label']}.")
+        other_values = form.get(f"other_{field_name}", "")
+        selected.extend(
+            value.strip()
+            for value in other_values.split(";")
+            if value.strip() and value.strip() not in selected
+        )
         return selected
 
     value = form.get(field_name, "").strip()
@@ -277,6 +314,7 @@ def create_app(main_folder: Path) -> Flask:
     app.config["MAIN_FOLDER"] = main_folder
     app.config["SETTINGS_TEMPLATES"] = Path(__file__).parent / "settings_templates"
     app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
+    pending_imports = {}
 
     # Show gels with search, filters, and project or date sorting.
     @app.get("/")
@@ -613,29 +651,127 @@ def create_app(main_folder: Path) -> Flask:
     @app.get("/export.csv")
     def export_annotations():
         try:
-            gels, _, settings_by_project = load_gels(app.config["MAIN_FOLDER"])
+            gels, _, settings_by_project = load_gels(
+                app.config["MAIN_FOLDER"], generate_previews=False
+            )
         except ValueError as error_message:
             abort(500, description=str(error_message))
         visible_gels = [gel for gel in gels if not gel["hidden"]]
-        headers, rows = make_export_rows(visible_gels, settings_by_project)
-        output = io.StringIO(newline="")
-        writer = csv.DictWriter(output, fieldnames=headers)
-        writer.writeheader()
-        for row in rows:
-            writer.writerow(
-                {
-                    key: json.dumps(value, ensure_ascii=False)
-                    if isinstance(value, (list, dict))
-                    else value
-                    for key, value in row.items()
-                }
-            )
         return send_file(
-            io.BytesIO(output.getvalue().encode("utf-8-sig")),
+            io.BytesIO(export_csv_bytes(visible_gels, settings_by_project)),
             mimetype="text/csv",
             as_attachment=True,
             download_name="gel_annotations.csv",
         )
+
+    # Download the current export-shaped CSV and every project's choices.
+    @app.get("/import-template.zip")
+    def download_import_template():
+        try:
+            gels, _, settings_by_project = load_gels(
+                app.config["MAIN_FOLDER"], generate_previews=False
+            )
+        except ValueError as error_message:
+            abort(500, description=str(error_message))
+        visible_gels = [gel for gel in gels if not gel["hidden"]]
+        bundle = io.BytesIO()
+        with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr(
+                "gel_annotations.csv",
+                export_csv_bytes(visible_gels, settings_by_project),
+            )
+            archive.writestr(
+                "allowed_values.txt",
+                make_allowed_values_text(settings_by_project),
+            )
+        return send_file(
+            io.BytesIO(bundle.getvalue()),
+            mimetype="application/zip",
+            as_attachment=True,
+            download_name="gel_annotation_import_template.zip",
+        )
+
+    # Preview a CSV import without saving any annotation files.
+    @app.post("/import/annotations")
+    def preview_import_annotations():
+        upload = request.files.get("annotations")
+        if upload is None or not upload.filename:
+            abort(400, description="Choose a CSV file to import.")
+        if Path(upload.filename).suffix.lower() != ".csv":
+            abort(400, description="The import file must have a .csv extension.")
+        try:
+            content = upload.read().decode("utf-8-sig")
+            rows = read_import_csv(content)
+            gels, _, settings_by_project = load_gels(
+                app.config["MAIN_FOLDER"], generate_previews=False
+            )
+            plan = make_import_plan(rows, gels, settings_by_project)
+            overwrite = request.form.get("overwrite_existing") == "yes"
+            gels_by_id = {gel["id"]: gel for gel in gels}
+            for group in plan["groups"]:
+                settings = settings_by_project.get(group["project"])
+                if settings is None:
+                    group["field_count"] = 0
+                    continue
+                _, group["field_count"] = apply_import_group(
+                    gels_by_id[group["gel_id"]]["annotation"],
+                    group,
+                    settings,
+                    overwrite,
+                )
+            token = secrets.token_urlsafe(24)
+            pending_imports[token] = {
+                "plan": plan,
+                "overwrite": overwrite,
+            }
+        except (UnicodeDecodeError, ValueError) as error_message:
+            abort(400, description=str(error_message))
+        return render_template(
+            "import_preview.html",
+            plan=plan,
+            token=token,
+            overwrite=overwrite,
+        )
+
+    # Apply a previously previewed import to notes JSON files only.
+    @app.post("/import/apply")
+    def apply_import_annotations():
+        token = request.form.get("token", "")
+        pending = pending_imports.get(token)
+        if pending is None:
+            abort(400, description="This import preview has expired.")
+        try:
+            gels, _, settings_by_project = load_gels(
+                app.config["MAIN_FOLDER"], generate_previews=False
+            )
+            gels_by_id = {gel["id"]: gel for gel in gels}
+            updates = []
+            for group in pending["plan"]["groups"]:
+                gel = gels_by_id.get(group["gel_id"])
+                if (
+                    gel is None
+                    or gel["project"] != group["project"]
+                    or sorted(gel_original_names(gel))
+                    != group["original_files"]
+                ):
+                    raise ValueError(
+                        f"The gel for {group['display_name']} changed after preview."
+                    )
+                settings = settings_by_project.get(group["project"])
+                if settings is None:
+                    continue
+                annotation = load_annotation(gel["notes_path"], settings)
+                updated, field_count = apply_import_group(
+                    annotation, group, settings, pending["overwrite"]
+                )
+                if field_count:
+                    updates.append((gel["notes_path"], updated))
+            for notes_path, annotation in updates:
+                save_annotation(notes_path, annotation)
+        except (OSError, ValueError) as error_message:
+            abort(400, description=str(error_message))
+        pending_imports.pop(token, None)
+        return redirect(url_for("gel_list"))
 
     # List filenames that do not match the scanner export formats.
     @app.get("/unrecognized")

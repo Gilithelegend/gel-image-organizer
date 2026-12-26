@@ -52,13 +52,14 @@ This file reads project folders and prepares gel records for the web app. It
 does not modify scanner images; it can ask Pillow to create a small preview
 copy from a regular TIFF when a JPEG is missing.
 
-#### `scan_gel_folder(main_folder)`
+#### `scan_gel_folder(main_folder, generate_previews=True)`
 
 This function groups recognized files by project, account, date, and time,
 records the original filename and preview, and returns nonmatching filenames
 separately. If there is no JPEG, it chooses the first regular `.tif` as the
 preview source; `.raw16.tif` is excluded. It raises an error if the main folder
-is missing or is not a folder.
+is missing or is not a folder. The `generate_previews` switch lets CSV and
+import routes scan without writing cached image copies.
 
 ### `gel_notes.py`
 
@@ -205,6 +206,71 @@ For configured projects, it adds
 the lane fields shown for each experiment to the CSV headers, including blank
 fields from older notes. Removed fields do not create columns.
 
+### `gel_import.py`
+
+This file reads export-shaped CSV files and builds an import plan without
+writing notes. The plan matches rows by project, original filenames, and lane
+number; it reports unmatched rows, non-choice values, and gel-level conflicts.
+The apply helper fills only empty values unless overwrite is selected, skips
+conflicting fields, ignores bands, and adds `needs-review` when a gel changes.
+Unknown dropdown values remain custom values, except an unsupported lane count
+is skipped because saved lane counts must be configured.
+
+#### `read_import_csv(content)`
+
+This function checks the CSV header and reads its rows, including their source
+line numbers for preview messages.
+
+#### `original_names(value)`
+
+This helper splits the export's semicolon-separated original filenames into a
+set used to match the gel.
+
+#### `gel_original_names(gel)`
+
+This helper gets a gel's scanner filenames while omitting its app-generated
+annotated copy.
+
+#### `parse_field_value(field, raw_value, row_number)`
+
+This function reads checkbox lists and numeric fields using the types in the
+project settings. A malformed number or choice-list shape is reported with
+its CSV row number.
+
+#### `parse_legacy_value(raw_value)`
+
+This helper retains older free-note columns from existing exports.
+
+#### `row_experiment_type(row, field, current_value, gel_name, conflicts)`
+
+This helper handles the export's repeated experiment-type columns, choosing
+the edited value when one copy still matches the saved annotation.
+
+#### `resolve_gel_value(values, label, gel_name, conflicts)`
+
+This helper returns a consistent gel-level value or records a conflict when
+rows for the same gel disagree.
+
+#### `find_unlisted_values(project, gel_name, field, value, invalid_values)`
+
+This function reports choices that are not configured while leaving the
+custom value available as "Other" in dropdown fields.
+
+#### `make_import_plan(rows, gels, settings_by_project)`
+
+This function matches each CSV row to its gel, groups lane data, and builds
+the preview plan. Conflicting gel-level values are reported and omitted.
+
+#### `apply_import_group(annotation, group, settings, overwrite)`
+
+This function prepares changed annotation data in memory and returns the
+number of changed fields. It does not write files.
+
+#### `make_allowed_values_text(settings_by_project)`
+
+This function formats project settings' field choices for the
+`allowed_values.txt` file inside the template ZIP.
+
 ### `gel_image.py`
 
 This file creates cached TIFF previews, makes annotated PNG copies, and safely
@@ -239,6 +305,10 @@ output. It uses a fixed output path rather than trusting the uploaded filename.
 
 This file builds the Flask app and connects the pages to the folder supplied at startup. It also contains the command-line entry point used to start the local server.
 
+#### `export_csv_bytes(gels, settings_by_project)`
+
+This helper converts the shared export rows to UTF-8 CSV bytes for downloads.
+
 #### `find_gel(main_folder, gel_id)`
 
 This function rescans the main folder and finds the gel whose generated ID
@@ -256,11 +326,12 @@ This function loads a gel's JSON annotation and adds its display name and
 annotation status for the list page. It supports both old notes and newer
 structured annotations.
 
-#### `load_gels(main_folder)`
+#### `load_gels(main_folder, generate_previews=True)`
 
 This function scans gels, loads each project's optional settings, and prepares
 annotations for the list and export pages. It reads a project's settings once
-per request, even when that project has several gels.
+per request, even when that project has several gels. Import and export routes
+disable preview creation so their requests do not write image copies.
 
 #### `gel_page_values(gel, settings)`
 
@@ -349,6 +420,23 @@ This route makes a downloadable CSV with one row per lane and repeats the
 gel-level context and original filenames. Hidden gels are always omitted. It
 does not modify any image file.
 
+#### `download_import_template()`
+
+This route sends a ZIP containing the export-shaped CSV and project-specific
+`allowed_values.txt`. It includes visible unannotated gels and scans without
+creating TIFF preview copies.
+
+#### `preview_import_annotations()`
+
+This route reads the uploaded CSV and renders a preview. It keeps the plan in
+memory and does not save notes or images.
+
+#### `apply_import_annotations()`
+
+This route applies a confirmed preview to per-gel JSON notes only. It reloads
+the current annotations, checks that the matched gels are still the same, and
+adds `needs-review` to each changed gel.
+
 #### `add_project_option(project)`
 
 This route adds a dropdown or band-name option to the project's JSON settings.
@@ -398,8 +486,14 @@ This function reads the main gel folder path from the command line and starts Fl
 This template displays preview, display name, original filename, project,
 date, time, channel, experiment type, tags, and annotation status. It also provides search,
 filters, multi-gel tag checkboxes, project setup links, and the CSV export
-action. It can show hidden gels in grey and provides bulk hide and unhide
-buttons.
+action, an import-template ZIP link, and a CSV upload form. It can show hidden
+gels in grey and provides bulk hide and unhide buttons.
+
+### `templates/import_preview.html`
+
+This template displays matched gels and changed-field counts, unmatched rows,
+values outside configured choices, and conflicting gel-level values. Its
+Apply import button submits the in-memory preview plan for confirmation.
 
 ### `templates/gel.html`
 
@@ -423,6 +517,8 @@ already installed and provides controls for editing band-name lists.
 This template macro renders text, number, textarea, dropdown, and checkbox-list
 controls from settings field definitions. Dropdowns contain Other and Add new
 option choices; the extra text box is hidden until Other is selected.
+Checkboxes show imported custom values in a separate Other-values input so they
+remain visible when the gel is edited later.
 
 ### `static/annotations.js`
 

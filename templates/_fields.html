@@ -38,6 +38,12 @@
                 </label>
             {% endfor %}
         </fieldset>
+        {% set custom_values = value | reject("in", field.options) | list %}
+        {% if custom_values %}
+            <label for="other_{{ field_name }}">Other values (separate with semicolons)</label>
+            <input id="other_{{ field_name }}" name="other_{{ field_name }}"
+                   value="{{ custom_values | join('; ') }}">
+        {% endif %}
     {% elif field.type == "textarea" %}
         <textarea id="{{ field_name }}" name="{{ field_name }}"
                   data-field-key="{{ field_name }}">{{ value }}</textarea>

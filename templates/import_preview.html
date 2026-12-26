@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Preview annotation import</title>
+    <style>
+        body { font-family: sans-serif; margin: 2rem; }
+        table { border-collapse: collapse; width: 100%; margin-bottom: 1.5rem; }
+        th, td { border-bottom: 1px solid #ccc; padding: 0.5rem; text-align: left; }
+    </style>
+</head>
+<body>
+    <p><a href="{{ url_for('gel_list') }}">Back to gels</a></p>
+    <h1>Preview annotation import</h1>
+    <p>
+        {% if overwrite %}
+            Existing values will be overwritten.
+        {% else %}
+            Only empty fields will be filled.
+        {% endif %}
+        Bands are not imported. Nothing is saved until you apply this import.
+    </p>
+
+    <h2>Matched gels</h2>
+    {% if plan.groups %}
+        <table>
+            <thead>
+                <tr><th>Gel</th><th>Project</th><th>Original files</th><th>Fields to change</th></tr>
+            </thead>
+            <tbody>
+                {% for gel in plan.groups %}
+                    <tr>
+                        <td>{{ gel.display_name }}</td>
+                        <td>{{ gel.project }}</td>
+                        <td>{{ gel.original_files | join("; ") }}</td>
+                        <td>{{ gel.field_count }}
+                            {% if gel.note %}<br>{{ gel.note }}{% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No CSV rows matched a gel.</p>
+    {% endif %}
+
+    <h2>Rows that match no gel</h2>
+    {% if plan.unmatched %}
+        <ul>
+            {% for row in plan.unmatched %}
+                <li>CSV row {{ row.row }} ({{ row.project }}; {{ row.original_files }}):
+                    {{ row.reason }}.</li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>None.</p>
+    {% endif %}
+
+    <h2>Values outside the configured choices</h2>
+    {% if plan.invalid_values %}
+        <p>Unlisted values are kept as Other/custom values. Lane count must be configured.</p>
+        <ul>
+            {% for item in plan.invalid_values %}
+                <li>{{ item.gel }} — {{ item.field }}: {{ item.value }}
+                    {% if item.note %}({{ item.note }}){% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>None.</p>
+    {% endif %}
+
+    <h2>Gel-level values that differ between rows</h2>
+    {% if plan.conflicts %}
+        <p>Conflicting fields will be skipped; other values can still be imported.</p>
+        <ul>
+            {% for item in plan.conflicts %}
+                <li>{{ item.gel }} — {{ item.field }}: {{ item["values"] | join(", ") }}</li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>None.</p>
+    {% endif %}
+
+    {% if plan.groups | selectattr("field_count", "gt", 0) | list %}
+        <form method="post" action="{{ url_for('apply_import_annotations') }}">
+            <input type="hidden" name="token" value="{{ token }}">
+            <button type="submit">Apply import</button>
+        </form>
+    {% else %}
+        <p>No annotation fields will change, so there is nothing to apply.</p>
+    {% endif %}
+</body>
+</html>

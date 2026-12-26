@@ -104,6 +104,20 @@ This includes the Minicircle label column, which is blank when an older note
 does not have a saved label. Older notes that contain linked scans still load,
 but the linked-scan data is ignored.
 
+To edit annotations in a spreadsheet, download the import template ZIP. It
+contains the export-shaped CSV for every visible gel, including gels without
+saved annotations, and `allowed_values.txt` with each project's fields and
+choices. Upload the edited CSV with "Import annotations" to preview the
+changes before saving. Rows are matched by project and original filenames;
+scanner date, time, channel, and display name columns are ignored. The preview
+shows unmatched rows, custom values, and gel-level conflicts. Unlisted
+dropdown values remain available as Other; lane count must use a configured
+choice. Conflicting gel-level fields are skipped. Only non-empty CSV cells are
+imported. By default they fill empty fields; check "Also overwrite existing
+values" to replace existing values. Imported bands are ignored, and each gel
+whose annotation changes gets the `needs-review` tag. Applying the import
+writes only per-gel JSON notes, not image files.
+
 On the gel page, use the "All lanes" row to set a field in every lane, or
 select lane rows and fill a field with one value or comma-separated values.
 Select another annotated gel and click "Copy annotation from this gel" to

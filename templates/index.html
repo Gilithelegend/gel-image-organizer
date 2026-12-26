@@ -15,7 +15,21 @@
 <body>
     <h1>Gel Image Organizer</h1>
     <p><a href="{{ url_for('unrecognized_files') }}">Unrecognized files</a> ·
-       <a href="{{ url_for('export_annotations') }}">Export all annotations</a></p>
+       <a href="{{ url_for('export_annotations') }}">Export all annotations</a> ·
+       <a href="{{ url_for('download_import_template') }}">Download import template</a> ·
+       <a href="#import-form">Import annotations</a></p>
+    <form id="import-form" method="post"
+          action="{{ url_for('preview_import_annotations') }}"
+          enctype="multipart/form-data">
+        <label for="import-csv">Import annotations CSV:</label>
+        <input id="import-csv" name="annotations" type="file"
+               accept=".csv,text/csv" required>
+        <label>
+            <input name="overwrite_existing" type="checkbox" value="yes">
+            Also overwrite existing values
+        </label>
+        <button type="submit">Preview import</button>
+    </form>
     <p>Project settings:
         {% for project in projects %}
             <a href="{{ url_for('project_settings', project=project) }}">{{ project }}</a>{% if not loop.last %}, {% endif %}

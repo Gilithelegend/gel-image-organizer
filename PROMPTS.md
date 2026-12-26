@@ -600,3 +600,31 @@ Change how the display name works.
 6. Use the same name on the annotated image and in the CSV export.
 
 Update the tests, README.md, EXPLAIN.md and PROMPTS.md, then commit and push.
+
+## Follow-up request: import annotations from CSV
+
+Add "Import annotations from CSV", the mirror of the CSV export.
+
+1. List page: a link "Download import template", next to "Export all
+   annotations". It gives the same CSV as the export, with one row per
+   lane for every gel (also gels that are not annotated yet), plus a
+   second file "allowed_values.txt" that lists every field and its allowed
+   choices from the project settings.
+2. List page: a link "Import annotations", next to it, with a file upload.
+   It accepts a CSV with the same columns as the export. Rows are matched
+   to gels by project and original file names. Columns the tool fills by
+   itself (date, time, channel, display name) are ignored.
+3. Before saving anything, show a preview page:
+   - which gels will be filled, and how many fields in each
+   - rows that match no gel
+   - values that are not in the allowed choices (keep them as "Other")
+   - gel-level values that differ between rows of the same gel
+   Nothing is saved until I click "Apply import".
+4. By default the import only fills fields that are empty. A tick box
+   "also overwrite existing values" changes that.
+5. Every gel changed by an import gets the tag "needs-review".
+6. Bands are not imported.
+7. Only the JSON notes files are written. Never touch image files.
+
+Keep the code simple, with a short comment above each function.
+Update the tests, README.md, EXPLAIN.md and PROMPTS.md, then commit and push.

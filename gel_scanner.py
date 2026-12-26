@@ -4,8 +4,10 @@ from filename_parser import parse_filename
 from gel_image import make_tiff_preview
 
 
-# Read project folders and group recognized files by project, account, date, and time.
-def scan_gel_folder(main_folder: Path) -> tuple[list[dict], list[dict[str, str]]]:
+# Group scanner files and optionally create cached TIFF previews.
+def scan_gel_folder(
+    main_folder: Path, generate_previews: bool = True
+) -> tuple[list[dict], list[dict[str, str]]]:
     if not main_folder.exists():
         raise FileNotFoundError(f"Folder does not exist: {main_folder}")
     if not main_folder.is_dir():
@@ -87,7 +89,7 @@ def scan_gel_folder(main_folder: Path) -> tuple[list[dict], list[dict[str, str]]
         gel["original_filename"] = (
             jpeg_files[0] if jpeg_files else original_files[0]
         )
-        if gel["preview"] is None:
+        if generate_previews and gel["preview"] is None:
             tiff_files = [
                 filename
                 for filename in original_files

@@ -87,3 +87,18 @@ def test_scan_makes_cached_preview_from_normal_tiff(tmp_path):
     with Image.open(cached_preview) as preview:
         assert preview.format == "JPEG"
         assert preview.size == (640, 480)
+
+
+# Let annotation routes scan TIFF gels without writing image previews.
+def test_scan_can_skip_tiff_preview_creation(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    tiff_path = project_folder / "LAB_2026-11-19_16h32m34s.tif"
+    Image.new("RGB", (80, 60), "navy").save(tiff_path, format="TIFF")
+    original_bytes = tiff_path.read_bytes()
+
+    gels, _ = scan_gel_folder(tmp_path, generate_previews=False)
+
+    assert gels[0]["preview"] is None
+    assert not (project_folder / ".gel-image-organizer-preview-cache").exists()
+    assert tiff_path.read_bytes() == original_bytes
