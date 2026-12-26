@@ -203,6 +203,7 @@ def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
     assert b"no preview" not in response.data
     assert b"fill-series" in response.data
     assert b"copy-lanes" in response.data
+    assert b"All lanes" in response.data
     assert b"Linked scans" not in response.data
 
     form_data = {

@@ -72,9 +72,11 @@ Export all annotations from the list page to a CSV with one row per lane, the
 original filenames, and tags. Older notes that contain linked scans still
 load, but the linked-scan data is ignored.
 
-On the gel page, select lane rows and fill a field with comma-separated
-values, or copy one lane range onto another. The editable "Add option" controls
-save new dropdown and band-name choices to `gel_settings.json`.
+On the gel page, use the "All lanes" row to set a field in every lane, or
+select lane rows and fill a field with one value or comma-separated values.
+Copy a lane range onto a longer range to repeat the source lanes in order.
+The editable "Add option" controls save new dropdown and band-name choices to
+`gel_settings.json`.
 
 The "Make annotated image" button uses Pillow to create a new PNG beside the
 gel files. It adds a white strip above a copy of the original JPEG, places

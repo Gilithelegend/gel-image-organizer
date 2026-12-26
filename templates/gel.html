@@ -118,6 +118,15 @@
                             </tr>
                         </thead>
                         <tbody>
+                            <tr class="all-lanes-row">
+                                <td></td>
+                                <th>All lanes</th>
+                                {% for field in lane_fields %}
+                                    <td>
+                                        {{ fields.field_control(field, "", "all_" ~ field.name) }}
+                                    </td>
+                                {% endfor %}
+                            </tr>
                             {% for lane in lanes %}
                                 {% set lane_index = loop.index0 %}
                                 {% set lane_number = loop.index %}

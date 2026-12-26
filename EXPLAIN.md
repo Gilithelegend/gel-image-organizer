@@ -343,9 +343,8 @@ controls.
 ### `static/annotations.js`
 
 This small JavaScript file shows "other" text boxes, adds project tags to the
-tag box, saves added settings choices, fills a series of lane values, and
-copies selected lane ranges. The comments explain each browser action in
-simple terms.
+tag box, saves added settings choices, fills lane values, and copies lane
+ranges. The comments explain each browser action in simple terms.
 
 #### `addTag(button)`
 
@@ -365,13 +364,24 @@ route. It adds the saved option to the open dropdown without reloading the gel.
 #### `fillSeries()`
 
 This function fills one chosen field in the checked lane rows from a
-comma-separated list. It requires exactly one value for each selected row.
+comma-separated list. One value fills every selected row; otherwise there
+must be one value for each selected row.
 
 #### `copyLaneBlock()`
 
-This function copies all configured lane values between the selected source
-and destination ranges. It checks that both ranges have the same number of
-lanes and that each range exists.
+This function repeats the source lane values in order across the target range.
+It checks that the ranges are whole lane numbers and stay inside the gel.
+
+#### `fillAllLanes(control)`
+
+This function copies the chosen value in the All lanes row to the matching
+field in every lane.
+
+#### `captureLaneValues(row)` and `applyLaneValues(row, values)`
+
+These functions take a snapshot of a lane and apply it to another lane. The
+snapshot lets a larger or overlapping copy repeat the original source values
+without changing them as the copy proceeds.
 
 ### `templates/unrecognized.html`
 
