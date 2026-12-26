@@ -61,7 +61,11 @@
                                 no preview
                             {% endif %}
                         </td>
-                        <td>{{ gel.project }}</td>
+                        <td>
+                            <a href="{{ url_for('gel_detail', gel_id=gel.id) }}">
+                                {{ gel.project }}
+                            </a>
+                        </td>
                         <td>{{ gel.date }}</td>
                         <td>{{ gel.time }}</td>
                         <td>{{ gel.channel or "—" }}</td>

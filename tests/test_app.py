@@ -52,3 +52,40 @@ def test_preview_route():
     assert client.get(
         "/image/Project%20B/LAB%202026-12-24%2009h10m11s"
     ).status_code == 404
+
+
+# Load a gel page and save notes without changing its image file.
+def test_gel_page_saves_and_loads_notes(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    image_path = project_folder / "LAB 2026-12-25 10h11m12s.jpg"
+    image_path.write_bytes(b"sample image bytes")
+    app = create_app(tmp_path)
+    app.config["TESTING"] = True
+    client = app.test_client()
+    gel_url = "/gel/Project/LAB%202026-12-25%2010h11m12s"
+
+    response = client.get(gel_url)
+    assert response.status_code == 200
+    assert b"no preview" not in response.data
+
+    response = client.post(
+        gel_url,
+        data={
+            "gel_type": "agarose",
+            "gel_percentage": "1.5%",
+            "buffer": "TAE",
+            "stain_or_dye": "SYBR Safe",
+            "lanes": "Ladder\nSample 1",
+            "expected_band_size": "500 bp",
+            "result": "worked",
+            "brightness_crop_changes": "No changes",
+            "free_notes": "Example notes",
+        },
+    )
+
+    assert response.status_code == 302
+    assert image_path.read_bytes() == b"sample image bytes"
+    assert (project_folder / "LAB 2026-12-25 10h11m12s.json").is_file()
+    saved_page = client.get(response.headers["Location"])
+    assert b"Example notes" in saved_page.data

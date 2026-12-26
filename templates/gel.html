@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Gel notes - {{ gel.project }}</title>
+    <style>
+        body { font-family: sans-serif; margin: 2rem; }
+        main { display: flex; gap: 2rem; align-items: flex-start; }
+        section { flex: 1; min-width: 0; }
+        img { max-width: 100%; height: auto; }
+        label { display: block; margin-top: 0.8rem; }
+        input, textarea, select { box-sizing: border-box; width: 100%; }
+        textarea { min-height: 4rem; }
+        @media (max-width: 700px) {
+            main { display: block; }
+        }
+    </style>
+</head>
+<body>
+    <p><a href="{{ url_for('gel_list') }}">Back to gels</a></p>
+    <h1>{{ gel.project }} — {{ gel.date }} {{ gel.time }}</h1>
+    <main>
+        <section>
+            <h2>Preview</h2>
+            {% if gel.preview %}
+                <img src="{{ url_for('gel_image', gel_id=gel.id) }}"
+                     alt="Gel preview">
+            {% else %}
+                <p>no preview</p>
+            {% endif %}
+            <h2>Other files</h2>
+            <ul>
+                {% for filename in gel.files %}
+                    {% if filename != gel.preview %}
+                        <li>{{ filename }}</li>
+                    {% endif %}
+                {% endfor %}
+            </ul>
+        </section>
+        <section>
+            <h2>Experiment notes</h2>
+            {% if saved %}
+                <p>Notes saved.</p>
+            {% endif %}
+            {% if error %}
+                <p role="alert">{{ error }}</p>
+            {% endif %}
+            <form method="post">
+                <label for="gel_type">Gel type</label>
+                <input id="gel_type" name="gel_type" value="{{ notes.gel_type }}">
+
+                <label for="gel_percentage">Gel percentage</label>
+                <input id="gel_percentage" name="gel_percentage"
+                       value="{{ notes.gel_percentage }}">
+
+                <label for="buffer">Buffer</label>
+                <input id="buffer" name="buffer" value="{{ notes.buffer }}">
+
+                <label for="stain_or_dye">Stain or dye</label>
+                <input id="stain_or_dye" name="stain_or_dye"
+                       value="{{ notes.stain_or_dye }}">
+
+                <label for="lanes">Lanes (one per line, including the ladder)</label>
+                <textarea id="lanes" name="lanes">{{ notes.lanes }}</textarea>
+
+                <label for="expected_band_size">Expected band size</label>
+                <input id="expected_band_size" name="expected_band_size"
+                       value="{{ notes.expected_band_size }}">
+
+                <label for="result">Result</label>
+                <select id="result" name="result">
+                    <option value="" {% if not notes.result %}selected{% endif %}>
+                        Choose a result
+                    </option>
+                    <option value="worked"
+                        {% if notes.result == "worked" %}selected{% endif %}>
+                        Worked
+                    </option>
+                    <option value="did not work"
+                        {% if notes.result == "did not work" %}selected{% endif %}>
+                        Did not work
+                    </option>
+                    <option value="unclear"
+                        {% if notes.result == "unclear" %}selected{% endif %}>
+                        Unclear
+                    </option>
+                </select>
+
+                <label for="brightness_crop_changes">Brightness or crop changes</label>
+                <textarea id="brightness_crop_changes"
+                          name="brightness_crop_changes">{{ notes.brightness_crop_changes }}</textarea>
+
+                <label for="free_notes">Free notes</label>
+                <textarea id="free_notes" name="free_notes">{{ notes.free_notes }}</textarea>
+
+                <button type="submit">Save notes</button>
+            </form>
+        </section>
+    </main>
+</body>
+</html>

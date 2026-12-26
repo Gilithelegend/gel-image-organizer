@@ -14,10 +14,15 @@ def scan_gel_folder(main_folder: Path) -> tuple[list[dict], list[dict[str, str]]
     unrecognized_files = []
 
     for project_folder in sorted(main_folder.iterdir()):
-        if not project_folder.is_dir():
+        if project_folder.is_symlink() or not project_folder.is_dir():
             continue
 
         for file_path in sorted(project_folder.iterdir()):
+            if file_path.is_symlink():
+                unrecognized_files.append(
+                    {"project": project_folder.name, "filename": file_path.name}
+                )
+                continue
             if not file_path.is_file() or file_path.suffix.lower() == ".json":
                 continue
 
@@ -64,6 +69,8 @@ def scan_gel_folder(main_folder: Path) -> tuple[list[dict], list[dict[str, str]]
     gel_list = list(gels.values())
     for gel in gel_list:
         gel["files"].sort()
-        gel["has_notes"] = gel["notes_path"].is_file()
+        gel["has_notes"] = (
+            gel["notes_path"].is_file() and not gel["notes_path"].is_symlink()
+        )
 
     return gel_list, unrecognized_files
