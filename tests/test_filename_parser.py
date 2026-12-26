@@ -55,6 +55,7 @@ def test_parse_unrecognized_filename():
         ("AFEK_2026-11-24_16h36m35sSYBR___Gold.jpg", "SYBR Gold"),
         ("AFEK_2026-11-24_16h36m35sSYBR® Gold.jpg", "SYBR Gold"),
         ("AFEK_2026-11-24_16h36m35sSYBRÂ®_Gold.jpg", "SYBR Gold"),
+        ("AFEK_2026-11-24_16h36m35sSYBR A\u0302® Gold.jpg", "SYBR Gold"),
     ],
 )
 def test_parse_scanner_channel_names(filename, expected_channel):

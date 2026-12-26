@@ -783,25 +783,28 @@ def create_app(main_folder: Path) -> Flask:
     @app.get("/image/<path:gel_id>")
     def gel_image(gel_id: str):
         gel = find_gel(app.config["MAIN_FOLDER"], gel_id)
-        if gel is None or gel["preview"] is None:
+        if gel is None or gel["preview_path"] is None:
             abort(404)
-        return send_from_directory(gel["project_path"], gel["preview"])
+        return send_from_directory(
+            gel["preview_path"].parent, gel["preview_path"].name
+        )
 
     # Serve an annotated PNG only when the scanner associates it with a gel.
     @app.get("/annotated/<path:gel_id>")
     def gel_annotated_image(gel_id: str):
         gel = find_gel(app.config["MAIN_FOLDER"], gel_id)
-        if gel is None or gel["annotated_preview"] is None:
+        if gel is None or gel["annotated_preview_path"] is None:
             abort(404)
         return send_from_directory(
-            gel["project_path"], gel["annotated_preview"]
+            gel["annotated_preview_path"].parent,
+            gel["annotated_preview_path"].name,
         )
 
     # Generate a labeled copy from the original JPEG and saved lane values.
     @app.post("/gel/<path:gel_id>/annotated")
     def make_annotated_image(gel_id: str):
         gel = find_gel(app.config["MAIN_FOLDER"], gel_id)
-        if gel is None or gel["preview"] is None:
+        if gel is None or gel["preview_path"] is None:
             abort(404)
         settings_path = gel["project_path"] / SETTINGS_FILENAME
         try:
@@ -820,7 +823,7 @@ def create_app(main_folder: Path) -> Flask:
             save_annotation(gel["notes_path"], annotation)
             display_name = make_display_name(gel, annotation, settings)[0]
             create_annotated_image(
-                gel["project_path"] / gel["preview"],
+                gel["preview_path"],
                 annotated_image_path(gel),
                 annotation,
                 display_name,

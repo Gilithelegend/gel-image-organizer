@@ -42,7 +42,7 @@ generates that gel's annotated PNG. It can be run again to recreate the demo.
 
 ### `docs/demo.png`
 
-This screenshot shows the sample gel page using the generated demonstration
+This screenshot shows the sample gel list using the generated demonstration
 data. It contains no real lab pictures or results.
 
 ## Python files and functions
@@ -56,7 +56,8 @@ This file holds the filename pattern and a function that extracts the parts of o
 This function returns a dictionary containing account, date, time, channel,
 and ending when the filename matches the export pattern. It changes channel
 underscores to spaces and removes registered-mark symbols, including the
-misread `Â®` sequence. It returns `None` for a filename that does not match.
+misread `Â®` sequence. It normalizes input to Unicode NFC before matching.
+It returns `None` for a filename that does not match.
 
 ### `gel_scanner.py`
 
@@ -67,11 +68,12 @@ copy from a regular TIFF when a JPEG is missing.
 #### `scan_gel_folder(main_folder, generate_previews=True)`
 
 This function groups recognized files by project, account, date, and time,
-records the original filename and preview, and returns nonmatching filenames
-separately. If there is no JPEG, it chooses the first regular `.tif` as the
-preview source; `.raw16.tif` is excluded. It raises an error if the main folder
-is missing or is not a folder. The `generate_previews` switch lets CSV and
-import routes scan without writing cached image copies.
+records NFC-normalized display filenames and previews, and returns nonmatching
+filenames separately. It keeps the actual source paths so decomposed macOS
+filenames can still be opened. If there is no JPEG, it chooses the first
+regular `.tif` as the preview source; `.raw16.tif` is excluded. It raises an
+error if the main folder is missing or is not a folder. The `generate_previews`
+switch lets CSV and import routes scan without writing cached image copies.
 
 ### `gel_notes.py`
 
@@ -630,7 +632,8 @@ This test checks that an unrelated text filename returns `None`. This lets the s
 
 This test checks scanner names with parentheses, direct channel suffixes, and
 one or several underscores inside channel names. It verifies the displayed
-channel uses normal spaces and that registered-mark text is cleaned.
+channel uses normal spaces, split Unicode accents are normalized, and
+registered-mark text is cleaned.
 
 #### `test_parse_raw16_and_scn_scanner_files()`
 
@@ -654,6 +657,12 @@ filename are returned.
 
 This test creates a temporary gel without a JPEG and checks that its existing
 JSON notes file is detected.
+
+#### `test_scan_normalizes_split_unicode_filename()`
+
+This test checks that a decomposed scanner filename and an unrecognized
+filename are displayed in NFC, while the gel record retains the actual source
+path for serving the image.
 
 #### `test_sample_data_has_a_complete_picture_demo()`
 
@@ -690,6 +699,11 @@ This helper creates the Flask app with the included sample folder and returns a 
 
 This helper creates a small valid JPEG for image-copy tests. The tests compare
 its original bytes after annotation generation and upload.
+
+#### `test_image_route_serves_split_unicode_filename()`
+
+This test requests a gel whose JPEG filename contains a decomposed accent and
+checks that the image is served from its original filesystem path.
 
 #### `test_legacy_notes_remain_visible(tmp_path)`
 

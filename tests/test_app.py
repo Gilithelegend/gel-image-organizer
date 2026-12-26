@@ -26,6 +26,20 @@ def write_test_jpeg(image_path):
     Image.new("RGB", (200, 100), "navy").save(image_path, format="JPEG")
 
 
+# Serve an NFC-displayed preview from its actual decomposed filename.
+def test_image_route_serves_split_unicode_filename(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    filename = "LAB_2026-12-24_09h10m11sSYBR A\u0302® Gold.jpg"
+    write_test_jpeg(project_folder / filename)
+    client = create_app(tmp_path).test_client()
+
+    response = client.get("/image/Project/LAB%202026-12-24%2009h10m11s")
+
+    assert response.status_code == 200
+    assert response.mimetype == "image/jpeg"
+
+
 # Build a valid annotation form with chosen gel and first-lane values.
 def make_annotation_form(settings, details, running_buffer, minicircle):
     form = {"bands": "[]"}

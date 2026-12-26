@@ -1,3 +1,4 @@
+import unicodedata
 from pathlib import Path
 
 from filename_parser import parse_filename
@@ -23,16 +24,23 @@ def scan_gel_folder(
         for file_path in sorted(project_folder.iterdir()):
             if file_path.is_symlink():
                 unrecognized_files.append(
-                    {"project": project_folder.name, "filename": file_path.name}
+                    {
+                        "project": project_folder.name,
+                        "filename": unicodedata.normalize("NFC", file_path.name),
+                    }
                 )
                 continue
             if not file_path.is_file() or file_path.suffix.lower() == ".json":
                 continue
 
-            parts = parse_filename(file_path.name)
+            filename = unicodedata.normalize("NFC", file_path.name)
+            parts = parse_filename(filename)
             if parts is None:
                 unrecognized_files.append(
-                    {"project": project_folder.name, "filename": file_path.name}
+                    {
+                        "project": project_folder.name,
+                        "filename": filename,
+                    }
                 )
                 continue
 
@@ -55,50 +63,64 @@ def scan_gel_folder(
                     "channel": "",
                     "files": [],
                     "preview": None,
+                    "preview_path": None,
                     "annotated_preview": None,
+                    "annotated_preview_path": None,
+                    "source_file_paths": [],
                     "notes_path": project_folder / f"{gel_name}.json",
                     "project_path": project_folder,
                     "has_notes": False,
                 }
 
             gel = gels[key]
-            gel["files"].append(file_path.name)
+            gel["files"].append(filename)
+            gel["source_file_paths"].append(file_path)
             if parts["channel"]:
-                channels = set(gel["channel"].split(", ")) if gel["channel"] else set()
+                channels = (
+                    set(gel["channel"].split(", ")) if gel["channel"] else set()
+                )
                 channels.add(parts["channel"])
                 gel["channel"] = ", ".join(sorted(channels))
             if parts["ending"].lower() == ".jpg":
-                gel["preview"] = file_path.name
+                gel["preview"] = filename
+                gel["preview_path"] = file_path
             elif parts["ending"].lower() == ".annotated.png":
-                gel["annotated_preview"] = file_path.name
+                gel["annotated_preview"] = filename
+                gel["annotated_preview_path"] = file_path
 
     gel_list = list(gels.values())
     for gel in gel_list:
-        gel["files"].sort()
+        file_records = sorted(
+            zip(gel["files"], gel["source_file_paths"]),
+            key=lambda record: record[0],
+        )
+        gel["files"] = [filename for filename, _ in file_records]
         scanner_files = [
-            filename
-            for filename in gel["files"]
+            (filename, file_path)
+            for filename, file_path in file_records
             if parse_filename(filename)["ending"].lower() != ".annotated.png"
         ]
-        original_files = scanner_files or gel["files"]
+        original_files = scanner_files or file_records
         jpeg_files = [
-            filename
-            for filename in original_files
-            if parse_filename(filename)["ending"].lower() == ".jpg"
+            record
+            for record in original_files
+            if parse_filename(record[0])["ending"].lower() == ".jpg"
         ]
-        gel["original_filename"] = (
+        original_record = (
             jpeg_files[0] if jpeg_files else original_files[0]
         )
+        gel["original_filename"] = original_record[0]
         if generate_previews and gel["preview"] is None:
             tiff_files = [
-                filename
-                for filename in original_files
+                (filename, file_path)
+                for filename, file_path in original_files
                 if parse_filename(filename)["ending"].lower() == ".tif"
             ]
             if tiff_files:
-                gel["preview"] = make_tiff_preview(
-                    gel["project_path"] / tiff_files[0]
-                )
+                preview_filename = make_tiff_preview(tiff_files[0][1])
+                gel["preview"] = unicodedata.normalize("NFC", preview_filename)
+                gel["preview_path"] = gel["project_path"] / preview_filename
+        del gel["source_file_paths"]
         gel["has_notes"] = (
             gel["notes_path"].is_file() and not gel["notes_path"].is_symlink()
         )

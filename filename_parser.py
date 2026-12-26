@@ -1,4 +1,5 @@
 import re
+import unicodedata
 
 
 FILENAME_PATTERN = re.compile(
@@ -14,6 +15,7 @@ FILENAME_PATTERN = re.compile(
 
 # Return the parts of a recognized export filename, or None if it does not match.
 def parse_filename(filename: str) -> dict[str, str] | None:
+    filename = unicodedata.normalize("NFC", filename)
     match = FILENAME_PATTERN.fullmatch(filename)
     if match is None:
         return None

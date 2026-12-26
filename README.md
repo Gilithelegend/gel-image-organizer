@@ -49,8 +49,9 @@ and underscores can separate the account, date, and time. Underscores inside
 channel names become spaces, including repeated underscores. The account can
 be any word. Supported endings are `.jpg`, `.tif`, `.raw16.tif`, and `.scn`;
 the SCN file has no channel. Registered-mark symbols in channel names are
-removed for display, so `SYBR® Gold` appears as `SYBR Gold`. Files with the
-same project, account, date, and time are grouped as one gel.
+removed for display, so `SYBR® Gold` appears as `SYBR Gold`. Filenames are
+normalized to Unicode NFC when parsed and shown. Files with the same project,
+account, date, and time are grouped as one gel.
 
 These example files belong to one gel:
 

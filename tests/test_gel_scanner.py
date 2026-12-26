@@ -1,4 +1,5 @@
 from pathlib import Path
+import unicodedata
 
 from gel_scanner import scan_gel_folder
 from gel_annotations import load_annotation
@@ -38,6 +39,33 @@ def test_scan_groups_files_by_project_and_gel(tmp_path):
     )
     assert unrecognized == [
         {"project": "Project A", "filename": "notes.txt"}
+    ]
+
+
+# Display NFC names while keeping the decomposed source path usable.
+def test_scan_normalizes_split_unicode_filename(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    filename = "LAB_2026-12-24_09h10m11sSYBR A\u0302® Gold.jpg"
+    image_path = project_folder / filename
+    Image.new("RGB", (80, 60), "navy").save(image_path, format="JPEG")
+    unrecognized_name = "notes A\u0302.txt"
+    (project_folder / unrecognized_name).touch()
+
+    gels, unrecognized = scan_gel_folder(tmp_path)
+    gel = gels[0]
+
+    normalized_filename = unicodedata.normalize("NFC", filename)
+    assert gel["channel"] == "SYBR Gold"
+    assert gel["original_filename"] == normalized_filename
+    assert gel["files"] == [normalized_filename]
+    assert gel["preview"] == normalized_filename
+    assert gel["preview_path"] == image_path
+    assert unrecognized == [
+        {
+            "project": "Project",
+            "filename": unicodedata.normalize("NFC", unrecognized_name),
+        }
     ]
 
 
