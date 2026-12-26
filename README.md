@@ -87,110 +87,61 @@ Notes JSON files are not listed as unrecognized.
 
 ## What the app shows
 
-The main page shows preview, display name, original file, project, date, time,
-channel, experiment type, tags, and annotation status. The display name links
-to the gel page. A saved Name is shown exactly as entered; if Name is empty,
-the automatic date/experiment/time name is shown instead. The project is
-plain text. Search display names, minicircle names, saved notes, and tags.
-Filter by project, date, experiment type, minicircle, label, and tag.
-Click a tag to show gels with that tag. By default, hidden gels are excluded
-from the list, filter choices, search results, and CSV export. Check "Show
-hidden gels" to include them in the list and filtering, displayed in grey with
-a hidden mark; CSV export still omits them.
+### The gel list (main page)
 
-Open a gel to see the date, time, experiment type, imaging channel, and
-original filename under the display name. The first field in Part 1 is Name.
-It is saved in the existing `details` field so previously entered Details and
-legacy titles still appear there. The gel-level fields describe experiment
-type, gel and run conditions, stain,
-lane count, loading dye, ladder, quality flags, post-run work, notebook page,
-conclusion, next step, and lane-label positions. A lane table provides a row
-for every lane and shows the fields selected by the experiment type, including
-sample identity, enzyme, dilution, and time. S1 minicircle lanes also include
-a Minicircle label choice; fluorescein-labeled lanes get "(F)" after the
-minicircle name in annotated-image labels. Older annotations load with this
-new field blank. The S1 minicircle template does not include Prep batch, S1
-stock, Replicate, Exclude from analysis, or Exclusion reason; values saved in
-older notes remain loadable but are not included in CSV exports. The Tags box
-accepts space- or comma-separated words, with or without `#`; saved tags are
-lowercase and omit `#`. Click a project tag button to add it. The list also
-lets you add one tag to several selected gels without changing their other
-notes. "Hide this gel" or the bulk hide button stores only `hidden: true` in
-the gel's notes JSON; unhiding removes that mark without changing the other
-notes.
+- One row per gel: preview picture, name, original file name, project,
+date, time, imaging channel, experiment type, tags, and whether it is
+annotated.
+- Click a gel's name to open it.
+- **Search** by name, minicircle, notes or tag.
+- **Filter** by project, date, experiment type, minicircle, label or tag.
+- **Tag several gels at once:** tick them, type a tag, click "Add tag".
+- **Hide gels** you don't want in the list. Tick "Show hidden gels" to
+see them again. Hiding never deletes anything.
+### The gel page
 
-Export all annotations from the list page to a CSV with one row per lane, the
-original filenames, tags, band names assigned to that lane, and the configured
-lane fields for each experiment.
-This includes the Minicircle label column, which is blank when an older note
-does not have a saved label. Older notes that contain linked scans still load,
-but the linked-scan data is ignored.
+The page has three parts.
 
-"Export report" downloads one self-contained HTML file. It includes selected
-gels, or all gels shown by the current filters when none are selected, and
-always leaves hidden gels out. The report embeds only annotated pictures,
-refreshing a missing or outdated app-owned copy from saved notes; unannotated
-gels are listed at the end without a picture. The report includes a linked
-summary and a print-ready section per annotated gel, with A4 page styling.
-Pictures are scaled to at most 1600 pixels wide, so the file opens offline and
-can be printed to PDF without relying on the app or internet.
+**1. Gel**
+- Name: what you type is shown as the gel's name. If you leave it empty,
+  the app builds a name from the date, experiment type and time.
+- Experiment type, gel and run conditions, stain, number of lanes,
+  loading dye, ladder, quality flags, notebook page, conclusion and
+  next step.
+- Picking a gel type fills in your usual values for it (a preset).
+- "Copy annotation from this gel" starts from a gel you already filled in.
+- Tags: type them with or without `#`.
 
-To edit annotations in a spreadsheet, download the import template ZIP. It
-contains the export-shaped CSV for every visible gel, including gels without
-saved annotations, and `allowed_values.txt` with each project's fields and
-choices. Upload the edited CSV with "Import annotations" to preview the
-changes before saving. Rows are matched by project and original filenames;
-scanner date, time, channel, and display name columns are ignored. The preview
-shows unmatched rows, custom values, and gel-level conflicts. Unlisted
-dropdown values remain available as Other; lane count must use a configured
-choice. Conflicting gel-level fields are skipped. Only non-empty CSV cells are
-imported. By default they fill empty fields; check "Also overwrite existing
-values" to replace existing values. Imported bands are ignored, and each gel
-whose annotation changes gets the `needs-review` tag. Applying the import
-writes only per-gel JSON notes, not image files.
+**2. Lanes**
+- One row per lane. The fields depend on the experiment type, for
+  example minicircle, label, enzyme, dilution and time.
+- "All lanes" row: set a value for every lane at once.
+- "Fill series": tick some lanes and fill them with a list of values,
+  such as time points.
 
-On the gel page, use the "All lanes" row to set a field in every lane, or
-select lane rows and fill a field with one value or comma-separated values.
-Select another annotated gel and click "Copy annotation from this gel" to
-prefill the form; this does not save until you click Save. "Save these gel
-values as project defaults" stores the current gel fields and the first lane's
-values in the project settings, then pre-fills new gels. The gel page is
-organized into Gel, Lanes, and Picture sections. First/last lane positions
-are shown beside "Make annotated image" in the fixed save bar, with a hint for
-adjusting them. Dropdowns end with "Other..." and "Add new option..."; the
-extra text box appears only for Other. The S1 template places
-Minicircle label just after Minicircle for experiments that show Minicircle.
-Its choices are `unlabeled` and `fluorescein-labeled`.
+**3. Picture**
+- "Add band": click it, then click on the picture at the height of a
+  band. Pick the band's name and tick the lanes that have it. Drag the
+  line to move it.
+- "Make annotated image": makes a copy of the gel with lane labels on
+  top and band names at the side. If the labels don't line up, change
+  the first and last lane positions and make it again.
+- You can also upload your own annotated picture.
 
-If a gel has no JPEG or regular PNG preview but has a regular `.tif`, Pillow
-creates a small JPEG preview in the hidden
-`.gel-image-organizer-preview-cache` folder. This cached copy is refreshed
-when its TIF has a newer modification time. The original TIF is only read and
-is never modified; `.raw16.tif` is not used as a preview.
+Every dropdown ends with "Other..." (a one-off value) and "Add new
+option..." (adds a choice to the list for good). Nothing is saved until
+you click **Save**.
 
-The "Make annotated image" button uses Pillow to create a new PNG beside the
-gel files. It adds a white strip above a copy of the preview, places rotated
-lane labels using the first/last lane percentages, and writes the display name
-and original filename in small text at the bottom. Lane-label font size scales
-with image width, and the top strip expands to fit the longest label. The
-original JPEG, PNG, or TIF is only read and is never modified. To mark a band,
-click "Add band". This works even when the experiment type has no band-name
-mapping, or when no experiment type is selected; in those cases the dropdown
-offers all band names in the project. Only a gel without a picture disables
-the button. A crosshair and guide line help place a band with one click;
-Escape or Cancel leaves placement mode. A plain click does nothing.
-The table beside the picture has a settings-based name dropdown and a checkbox
-for every lane; new bands start with every lane checked, and All/None buttons
-change the lane selection. Drag a line to move it. Selecting a table row or
-line highlights both. Bands are saved with the rest of the form. A Save button
-is next to Name and a fixed bar at the bottom also provides Save and Make
-annotated image. The bar shows unsaved changes and confirms before leaving
-with edits; after a save it briefly shows Saved. The generated copy shows band
-ticks and names in a white margin to the right of the gel; it does not draw a
-line over the source image. You can upload your own PNG or JPG to replace that
-app-owned `<gel name>.annotated.png` copy. The list scanner recognizes the
-generated copy as belonging to its gel. The Name field does not stretch
-across the page, so its Save button stays directly beside it.
+### Getting your data out
+
+- **Export all annotations:** a CSV table with one row per lane. Opens
+in Excel.
+- **Export report:** one HTML file with each annotated gel's picture and
+details. It opens without the app, and "Print > Save as PDF" turns it
+into a PDF. Gels you haven't annotated are listed at the end.
+- **Import annotations:** download the template, fill it in (yourself or
+with an AI), upload it, check the preview, then apply. Imported gels
+get the tag `needs-review`.
 
 ## Project settings
 
