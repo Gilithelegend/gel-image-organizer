@@ -89,6 +89,7 @@
                         <th>Select</th>
                         <th>Preview</th>
                         <th>Display name</th>
+                        <th>Original file</th>
                         <th>Project</th>
                         <th>Date</th>
                         <th>Channel</th>
@@ -110,7 +111,7 @@
                                     <img src="{{ url_for('gel_image', gel_id=gel.id) }}"
                                          alt="Gel preview">
                                 {% else %}
-                                    no preview
+                                    No JPEG or TIF found. Export one from the imager software.
                                 {% endif %}
                             </td>
                             <td>
@@ -118,6 +119,7 @@
                                     {{ gel.display_name }}
                                 </a>
                             </td>
+                            <td>{{ gel.original_filename }}</td>
                             <td>{{ gel.project }}</td>
                             <td>{{ gel.date }}</td>
                             <td>{{ gel.channel or "—" }}</td>

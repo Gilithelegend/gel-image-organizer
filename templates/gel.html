@@ -28,6 +28,7 @@
 <body data-project="{{ gel.project }}">
     <p><a href="{{ url_for('gel_list') }}">Back to gels</a></p>
     <h1>{{ gel.display_name }}</h1>
+    <p>Original file: {{ gel.original_filename }}</p>
     <details>
         <summary>Previous notes</summary>
         {% for key, value in annotation.items() %}

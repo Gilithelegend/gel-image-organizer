@@ -39,15 +39,24 @@ This file holds the filename pattern and a function that extracts the parts of o
 
 #### `parse_filename(filename)`
 
-This function returns a dictionary containing account, date, time, channel, and ending when the filename matches the export pattern. It returns `None` for a filename that does not match.
+This function returns a dictionary containing account, date, time, channel,
+and ending when the filename matches the export pattern. It changes channel
+underscores to spaces and removes registered-mark symbols, including the
+misread `Â®` sequence. It returns `None` for a filename that does not match.
 
 ### `gel_scanner.py`
 
-This file reads project folders and prepares gel records for the web app. It only reads file and folder names and checks whether notes exist; it does not modify image files.
+This file reads project folders and prepares gel records for the web app. It
+does not modify scanner images; it can ask Pillow to create a small preview
+copy from a regular TIFF when a JPEG is missing.
 
 #### `scan_gel_folder(main_folder)`
 
-This function groups recognized files by project, account, date, and time, and records the preview, channels, and notes path for each gel. It also returns nonmatching filenames separately and raises an error if the main folder is missing or is not a folder.
+This function groups recognized files by project, account, date, and time,
+records the original filename and preview, and returns nonmatching filenames
+separately. If there is no JPEG, it chooses the first regular `.tif` as the
+preview source; `.raw16.tif` is excluded. It raises an error if the main folder
+is missing or is not a folder.
 
 ### `gel_notes.py`
 
@@ -178,20 +187,26 @@ without settings keep exporting their saved lane keys.
 
 ### `gel_image.py`
 
-This file makes an annotated PNG copy from the original JPEG and safely
-converts a user-uploaded PNG or JPG to the same app-owned output name. It
-never writes to the original image path.
+This file creates cached TIFF previews, makes annotated PNG copies, and safely
+converts uploaded PNG or JPG files to the app-owned output name. It never
+writes to a scanner image path.
+
+#### `make_tiff_preview(source_path)`
+
+This function writes a maximum 640-pixel JPEG preview into the hidden
+`.gel-image-organizer-preview-cache` folder. It reuses a cache unless the TIFF
+has a newer modification time and never changes the TIFF.
 
 #### `make_lane_label(lane, lane_number)`
 
 This function makes a compact label from the minicircle, enzyme, dilution, and
 time for sample lanes. Other lane roles use their role name.
 
-#### `create_annotated_image(source_path, output_path, annotation, display_name)`
+#### `create_annotated_image(source_path, output_path, annotation, display_name, original_filename)`
 
-This function puts rotated lane labels and the display name in a white strip
-above a copy of the source image. It uses the saved lane percentages and writes
-only the separate `.annotated.png` file.
+This function puts rotated lane labels in a white strip above a copy of the
+source preview. At the bottom it writes the display name and original filename.
+It uses saved lane percentages and writes only the separate `.annotated.png`.
 
 #### `save_uploaded_annotated_image(upload, output_path)`
 
@@ -302,7 +317,8 @@ This route scans the same main folder and displays filenames that do not match t
 
 #### `gel_image(gel_id)`
 
-This route serves the JPEG only when it belongs to a gel returned by the scanner. It returns a not-found response when the gel or its preview does not exist.
+This route serves the registered JPEG or TIFF-derived cached JPEG preview. It
+returns a not-found response when the gel has no preview.
 
 #### `gel_annotated_image(gel_id)`
 
@@ -312,7 +328,7 @@ that gel. It does not accept a filesystem path from the browser.
 #### `make_annotated_image(gel_id)`
 
 This route saves the current annotation and asks Pillow to create the labeled
-copy from the registered JPEG preview. It reports invalid source images or
+copy from the registered preview. It reports invalid source images or
 lane-position values instead of changing the original.
 
 #### `upload_annotated_image(gel_id)`
@@ -335,15 +351,16 @@ This function reads the main gel folder path from the command line and starts Fl
 
 ### `templates/index.html`
 
-This template displays preview, display name, project, date, channel,
-experiment type, tags, and annotation status. It also provides search,
+This template displays preview, display name, original filename, project,
+date, channel, experiment type, tags, and annotation status. It also provides search,
 filters, multi-gel tag checkboxes, project setup links, and the CSV export
 action.
 
 ### `templates/gel.html`
 
-This template shows the original preview and files beside the structured
-annotation form and any existing annotated copy. It renders configured gel
+This template shows the original filename under the display name, plus the
+original preview and files beside the structured annotation form and any
+existing annotated copy. It renders configured gel
 fields, project tag buttons, an annotated-gel copy control, and one
 settings-driven row per lane. Its three numbered sections are Gel, Lanes, and
 Picture.
@@ -440,7 +457,7 @@ This test checks that an unrelated text filename returns `None`. This lets the s
 
 This test checks scanner names with parentheses, direct channel suffixes, and
 one or several underscores inside channel names. It verifies the displayed
-channel uses normal spaces.
+channel uses normal spaces and that registered-mark text is cleaned.
 
 #### `test_parse_raw16_and_scn_scanner_files()`
 
@@ -468,6 +485,11 @@ This test checks that scanning a nonexistent main folder raises a clear `FileNot
 This test places an annotated PNG next to the original scanner file and checks
 that both appear under one gel record. It also checks that the JPEG remains
 the original preview.
+
+#### `test_scan_makes_cached_preview_from_normal_tiff(tmp_path)`
+
+This test checks that a regular TIFF gets a small cached JPEG preview, that a
+raw16 TIFF is not used, and that the original TIFF bytes remain unchanged.
 
 ### `tests/test_app.py`
 
@@ -520,6 +542,11 @@ This test checks that the separate page loads and includes the sample unrecogniz
 #### `test_preview_route()`
 
 This test checks that an existing registered preview can be served and a gel with no JPEG returns not found. It prevents the app from inventing a preview for a missing image.
+
+#### `test_tiff_preview_route(tmp_path)`
+
+This test requests a gel that only has a normal TIFF and verifies the cached
+JPEG is served without changing the source TIFF.
 
 #### `test_gel_page_saves_annotation_and_exports_csv(tmp_path)`
 
@@ -577,6 +604,11 @@ time in the expected order.
 
 This test checks that a control label uses its lane role rather than sample
 details.
+
+#### `test_annotated_image_footer_includes_original_filename(tmp_path)`
+
+This test checks that the generated image footer contains both the display
+name and original scanner filename.
 
 ### `settings_templates/s1_minicircle.json`
 

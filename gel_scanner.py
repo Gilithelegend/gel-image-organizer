@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from filename_parser import parse_filename
+from gel_image import make_tiff_preview
 
 
 # Read project folders and group recognized files by project, account, date, and time.
@@ -72,6 +73,30 @@ def scan_gel_folder(main_folder: Path) -> tuple[list[dict], list[dict[str, str]]
     gel_list = list(gels.values())
     for gel in gel_list:
         gel["files"].sort()
+        scanner_files = [
+            filename
+            for filename in gel["files"]
+            if parse_filename(filename)["ending"].lower() != ".annotated.png"
+        ]
+        original_files = scanner_files or gel["files"]
+        jpeg_files = [
+            filename
+            for filename in original_files
+            if parse_filename(filename)["ending"].lower() == ".jpg"
+        ]
+        gel["original_filename"] = (
+            jpeg_files[0] if jpeg_files else original_files[0]
+        )
+        if gel["preview"] is None:
+            tiff_files = [
+                filename
+                for filename in original_files
+                if parse_filename(filename)["ending"].lower() == ".tif"
+            ]
+            if tiff_files:
+                gel["preview"] = make_tiff_preview(
+                    gel["project_path"] / tiff_files[0]
+                )
         gel["has_notes"] = (
             gel["notes_path"].is_file() and not gel["notes_path"].is_symlink()
         )

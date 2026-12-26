@@ -97,10 +97,17 @@ def test_gel_list_shows_gels_and_default_sort():
 
     assert response.status_code == 200
     assert page.index("2026-12-24") < page.index("2026-12-23")
-    assert "no preview" in page
+    assert "No JPEG or TIF found. Export one from the imager software." in page
     assert "Fluorescein" in page
     assert page.index("<th>Preview</th>") < page.index("<th>Display name</th>")
-    assert page.index("<th>Display name</th>") < page.index("<th>Project</th>")
+    assert (
+        page.index("<th>Display name</th>")
+        < page.index("<th>Original file</th>")
+    )
+    assert (
+        page.index("<th>Original file</th>")
+        < page.index("<th>Project</th>")
+    )
     normalized_page = " ".join(page.split())
     assert (
         '<a href="/gel/Project%20B/LAB%202026-12-24%2009h10m11s"> '
@@ -296,6 +303,29 @@ def test_preview_route():
     ).status_code == 404
 
 
+# Serve the cached JPEG preview when a gel only has a normal TIFF file.
+def test_tiff_preview_route(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    tiff_path = project_folder / "LAB 2026-12-25 10h11m12s.tif"
+    Image.new("RGB", (900, 600), "navy").save(tiff_path, format="TIFF")
+    original_bytes = tiff_path.read_bytes()
+    client = create_app(tmp_path).test_client()
+
+    response = client.get(
+        "/image/Project/LAB%202026-12-25%2010h11m12s"
+    )
+
+    assert response.status_code == 200
+    assert response.mimetype == "image/jpeg"
+    assert tiff_path.read_bytes() == original_bytes
+    assert (
+        project_folder
+        / ".gel-image-organizer-preview-cache"
+        / f"{tiff_path.name}.preview.jpg"
+    ).is_file()
+
+
 # Load a gel page and save structured annotation without changing its image.
 def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
     project_folder = tmp_path / "Project"
@@ -342,6 +372,7 @@ def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
     assert b"<summary>First / last lane position</summary>" in response.data
     assert b"Add new option..." in response.data
     assert b'class="add-option"' not in response.data
+    assert b"Original file: LAB 2026-12-25 10h11m12s.jpg" in response.data
 
     form_data = {
         "gel_details": "LacI looping, buffer test 1",

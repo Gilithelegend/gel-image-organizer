@@ -3,6 +3,9 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 
+PREVIEW_CACHE_DIRECTORY = ".gel-image-organizer-preview-cache"
+
+
 # Make a short lane label from the annotation fields.
 def make_lane_label(lane: dict, lane_number: int) -> str:
     if lane.get("lane_role") != "sample":
@@ -19,17 +22,54 @@ def make_lane_label(lane: dict, lane_number: int) -> str:
     return " ".join(str(part) for part in parts if part) or "sample"
 
 
-# Save a labeled PNG copy while leaving the source JPEG untouched.
+# Create a small cached JPEG copy of a TIFF without changing its source.
+def make_tiff_preview(source_path: Path) -> str:
+    if source_path.is_symlink():
+        raise ValueError("Refusing to read a symlinked TIFF.")
+    cache_folder = source_path.parent / PREVIEW_CACHE_DIRECTORY
+    if cache_folder.is_symlink():
+        raise ValueError("Refusing to write through a symlinked preview folder.")
+    cache_folder.mkdir(exist_ok=True)
+    if not cache_folder.is_dir():
+        raise ValueError("The preview cache path is not a folder.")
+
+    cache_path = cache_folder / f"{source_path.name}.preview.jpg"
+    if cache_path.is_symlink():
+        raise ValueError("Refusing to overwrite a symlinked preview.")
+    if (
+        cache_path.is_file()
+        and cache_path.stat().st_mtime_ns >= source_path.stat().st_mtime_ns
+    ):
+        return cache_path.relative_to(source_path.parent).as_posix()
+
+    with Image.open(source_path) as source_image:
+        if source_image.format != "TIFF":
+            raise ValueError("The preview source is not a TIFF image.")
+        source_image.load()
+        preview = source_image.convert("RGB")
+        preview.thumbnail((640, 640), Image.Resampling.LANCZOS)
+        preview.save(cache_path, format="JPEG", quality=80, optimize=True)
+    return cache_path.relative_to(source_path.parent).as_posix()
+
+
+# Save a labeled PNG copy while leaving the source image untouched.
 def create_annotated_image(
     source_path: Path,
     output_path: Path,
     annotation: dict,
     display_name: str,
+    original_filename: str,
 ) -> None:
     if source_path.is_symlink() or output_path.is_symlink():
         raise ValueError("Refusing to read or write a symlinked image.")
-    if source_path.parent != output_path.parent:
-        raise ValueError("The annotated copy must be saved beside its source.")
+    allowed_source_folders = {
+        output_path.parent,
+        output_path.parent / PREVIEW_CACHE_DIRECTORY,
+    }
+    if source_path.parent not in allowed_source_folders:
+        raise ValueError(
+            "The preview and annotated copy must belong to the same project."
+        )
 
     gel_values = annotation["gel"]
     first_position = float(gel_values["first_lane_position"])
@@ -84,7 +124,11 @@ def create_annotated_image(
         )
         canvas.paste(rotated_label, (x_position, 4), rotated_label)
 
-    draw.text((4, strip_height - 18), display_name, font=font, fill="black")
+    footer = f"{display_name} | {original_filename}"
+    footer_font = ImageFont.load_default(size=8)
+    draw.text(
+        (4, strip_height - 14), footer, font=footer_font, fill="black"
+    )
     canvas.save(output_path, format="PNG")
 
 

@@ -398,3 +398,29 @@ PART C: fill gels faster, and less clutter
 
 When everything is done, tell me what changed in plain words and remind me
 of the command that starts the app.
+
+## Follow-up: original filenames and TIFF previews
+
+Four small changes:
+
+1. Original file name next to the display name.
+   - List page: add an "Original file" column that shows the scanner name
+     of the gel's JPEG (or its first file if there is no JPEG).
+   - Gel page: show the original file name right under the display name.
+   - Annotated image: write the original file name in small text at the
+     bottom, next to the display name.
+   - Never rename any file.
+
+2. The channel "SYBR® Gold" is shown as "SYBRÂ® Gold". Fix how the file
+   name is read so the ® sign does not break, and show this channel as
+   "SYBR Gold".
+
+3. Preview for gels without a JPEG: if a gel has no .jpg but has a normal
+   .tif (not the .raw16.tif), make the preview from the .tif with Pillow.
+   Save it as a small cached copy that the tool owns. Do not change the
+   .tif itself.
+
+4. On the list page, show a short hint when a gel has no preview at all:
+   "No JPEG or TIF found. Export one from the imager software."
+
+Update the tests, README.md, EXPLAIN.md and PROMPTS.md, then commit and push.

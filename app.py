@@ -545,6 +545,7 @@ def create_app(main_folder: Path) -> Flask:
                 annotated_image_path(gel),
                 annotation,
                 display_name,
+                gel["original_filename"],
             )
         except (OSError, ValueError) as error_message:
             abort(400, description=str(error_message))

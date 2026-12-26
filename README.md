@@ -15,8 +15,9 @@ optional channel with or without parentheses, and a supported ending. Spaces
 and underscores can separate the account, date, and time. Underscores inside
 channel names become spaces, including repeated underscores. The account can
 be any word. Supported endings are `.jpg`, `.tif`, `.raw16.tif`, and `.scn`;
-the SCN file has no channel. Files with the same project, account, date, and
-time are grouped as one gel.
+the SCN file has no channel. Registered-mark symbols in channel names are
+removed for display, so `SYBR® Gold` appears as `SYBR Gold`. Files with the
+same project, account, date, and time are grouped as one gel.
 
 These example files belong to one gel:
 
@@ -48,15 +49,17 @@ unrecognized-files page. Notes JSON files are not listed as unrecognized.
 
 ## What the app shows
 
-The main page shows preview, display name, project, date, channel, experiment
-type, tags, and annotation status. The display name links to the gel page;
-before a gel is annotated, its scanner time is the link text. The project is
-plain text. Search display names, minicircle names, saved notes, and tags.
-Filter by project, date, experiment type, minicircle, and tag. Click a tag to
-show gels with that tag.
+The main page shows preview, display name, original file, project, date,
+channel, experiment type, tags, and annotation status. The display name links
+to the gel page; before a gel is annotated, its scanner time is the link text.
+The project is plain text. Search display names, minicircle names, saved notes,
+and tags. Filter by project, date, experiment type, minicircle, and tag. Click
+a tag to show gels with that tag. If there is no preview, the page explains
+that a JPEG or TIF must be exported from the imager software.
 
-Open a gel to see scan date, time, and imaging channel from its filename. The
-gel-level fields describe experiment type, gel and run conditions, stain,
+Open a gel to see its original filename under the display name, plus scan
+date, time, and imaging channel from its filename. The gel-level fields
+describe experiment type, gel and run conditions, stain,
 lane count, loading dye, ladder, quality flags, post-run work, notebook page,
 conclusion, next step, and lane-label positions. A lane table provides a row
 for every lane and shows the fields selected by the experiment type, including
@@ -83,13 +86,19 @@ organized into Gel, Lanes, and Picture sections. First/last lane positions
 are in a collapsed section. Dropdowns end with "Other..." and "Add new
 option..."; the extra text box appears only for Other.
 
+If a gel has no JPEG preview but has a regular `.tif`, Pillow creates a small
+JPEG preview in the hidden `.gel-image-organizer-preview-cache` folder. This
+cached copy is refreshed when its TIF has a newer modification time. The
+original TIF is only read and is never modified; `.raw16.tif` is not used as
+a preview.
+
 The "Make annotated image" button uses Pillow to create a new PNG beside the
-gel files. It adds a white strip above a copy of the original JPEG, places
-rotated lane labels using the first/last lane percentages, and writes the
-display name in the strip. The original JPEG is only read and is never
-modified. You can upload your own PNG or JPG to replace that app-owned
-`<gel name>.annotated.png` copy. The list scanner recognizes the generated
-copy as belonging to its gel.
+gel files. It adds a white strip above a copy of the preview, places rotated
+lane labels using the first/last lane percentages, and writes the display name
+and original filename in small text at the bottom. The original JPEG or TIF
+is only read and is never modified. You can upload your own PNG or JPG to
+replace that app-owned `<gel name>.annotated.png` copy. The list scanner
+recognizes the generated copy as belonging to its gel.
 
 ## Project settings
 
