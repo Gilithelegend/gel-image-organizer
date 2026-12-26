@@ -150,6 +150,7 @@ def gel_page_values(gel: dict, settings: dict) -> dict:
         "lanes": annotation["lanes"],
         "other_gels": other_gels,
         "project_tags": sorted(project_tags),
+        "gel_type_presets": settings.get("gel_type_presets", {}),
         "settings": settings,
     }
 
@@ -489,6 +490,43 @@ def create_app(main_folder: Path) -> Flask:
             url_for("gel_detail", gel_id=gel_id, defaults_saved="yes")
         )
 
+    # Save the current non-empty gel fields as a preset for the selected type.
+    @app.post("/gel/<path:gel_id>/gel-type-preset")
+    def save_gel_type_preset(gel_id: str):
+        gel = find_gel(app.config["MAIN_FOLDER"], gel_id)
+        if gel is None:
+            abort(404)
+        settings_path = gel["project_path"] / SETTINGS_FILENAME
+        try:
+            settings = load_settings(settings_path)
+            gel_type = request.form.get("gel_gel_type", "").strip()
+            preset = {
+                field["name"]: read_field_value(
+                    field, request.form, f"gel_{field['name']}"
+                )
+                for field in settings["gel_fields"]
+                if field["name"] != "gel_type"
+            }
+            preset = {
+                name: value
+                for name, value in preset.items()
+                if value not in ("", None, [])
+            }
+            gel_type_field = next(
+                field
+                for field in settings["gel_fields"]
+                if field["name"] == "gel_type"
+            )
+            if gel_type not in gel_type_field["options"]:
+                raise ValueError("Choose a valid gel type before saving a preset.")
+            settings.setdefault("gel_type_presets", {})[gel_type] = preset
+            save_settings(settings_path, settings)
+        except (OSError, ValueError) as error_message:
+            abort(400, description=str(error_message))
+        return redirect(
+            url_for("gel_detail", gel_id=gel_id, preset_saved="yes")
+        )
+
     # Add one tag to selected gel notes without replacing their other data.
     @app.post("/tags/bulk")
     def add_tag_to_selected():
@@ -716,6 +754,7 @@ def create_app(main_folder: Path) -> Flask:
             annotation=annotation,
             saved=request.args.get("saved") == "yes",
             defaults_saved=request.args.get("defaults_saved") == "yes",
+            preset_saved=request.args.get("preset_saved") == "yes",
             copied_from=request.args.get("copy_from", ""),
             **page_values,
         )

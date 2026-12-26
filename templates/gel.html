@@ -48,6 +48,7 @@
     </details>
     {% if saved %}<p role="status">Annotation saved.</p>{% endif %}
     {% if defaults_saved %}<p role="status">Project defaults saved.</p>{% endif %}
+    {% if preset_saved %}<p role="status">Gel-type preset saved.</p>{% endif %}
 
     <form method="post" id="annotation-form">
         {% if copied_from %}
@@ -184,6 +185,9 @@
         <button type="submit"
                 formaction="{{ url_for('save_project_defaults', gel_id=gel.id) }}"
                 formnovalidate>Save these gel values as project defaults</button>
+        <button type="submit"
+                formaction="{{ url_for('save_gel_type_preset', gel_id=gel.id) }}"
+                formnovalidate>Save these values as the preset for this gel type</button>
     </form>
 
     <form method="post" enctype="multipart/form-data"
@@ -193,6 +197,9 @@
                type="file" accept=".png,.jpg,.jpeg" required>
         <button type="submit">Upload annotated image</button>
     </form>
+    <script>
+        window.gelTypePresets = {{ gel_type_presets | tojson }};
+    </script>
     <script src="{{ url_for('static', filename='annotations.js') }}"></script>
 </body>
 </html>

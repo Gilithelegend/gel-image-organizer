@@ -28,6 +28,12 @@ def test_copy_project_settings_template(tmp_path):
     settings = load_settings(settings_path)
     assert "library PCR check" in settings["experiment_types"]
     assert settings["defaults"]["thickness_mm"] == 1
+    assert settings["gel_type_presets"]["denaturing"] == {
+        "acrylamide_percent": 10,
+        "pre_run": "1 hour",
+        "power": "450 V",
+    }
+    assert settings["gel_type_presets"]["native"] == {}
     assert "linked_scan_types" not in settings
     settings["linked_scan_types"] = ["old relationship"]
     legacy_settings_path = tmp_path / "old-settings.json"
@@ -39,6 +45,25 @@ def test_copy_project_settings_template(tmp_path):
         empty_annotation,
         settings,
     ) == ("16h32m34s", False)
+
+
+# Keep old settings compatible and reject gel presets for unknown fields.
+def test_gel_type_presets_are_optional_and_validated(tmp_path):
+    settings = load_settings(TEMPLATES / "s1_minicircle.json")
+    settings.pop("gel_type_presets")
+    old_settings = tmp_path / "old-settings.json"
+    old_settings.write_text(json.dumps(settings), encoding="utf-8")
+
+    assert load_settings(old_settings)["gel_type_presets"] == {}
+
+    settings["gel_type_presets"] = {"denaturing": {"unknown_field": "value"}}
+    old_settings.write_text(json.dumps(settings), encoding="utf-8")
+    try:
+        load_settings(old_settings)
+    except ValueError as error:
+        assert "preset" in str(error)
+    else:
+        raise AssertionError("Invalid preset fields should be rejected.")
 
 
 # Keep old notes and titles readable while supplying default lane rows.

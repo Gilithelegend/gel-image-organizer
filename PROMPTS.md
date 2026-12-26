@@ -328,6 +328,118 @@ Also:
 - Annotations I already saved must still load.
 Update the tests, README.md, EXPLAIN.md and PROMPTS.md, then commit and push.
 
+## Follow-up request: gel presets and band annotations
+
+Four parts, in this order. After each part: run all tests, fix failures,
+update README.md and EXPLAIN.md, and commit. Push once at the end. Add this
+message to PROMPTS.md once. If a part is already done, say so and skip it.
+
+Keep the code simple, with a short comment above each function. Never
+change, rename, move or delete the original image files. Saved annotations
+must keep loading.
+
+==================================================
+PART 1: four small fixes
+==================================================
+1. Original file name next to the display name.
+   - List page: add an "Original file" column that shows the scanner name
+     of the gel's JPEG (or its first file if there is no JPEG).
+   - Gel page: show the original file name right under the display name.
+   - Annotated image: write the original file name in small text at the
+     bottom, next to the display name.
+2. The channel "SYBR® Gold" is shown as "SYBRÂ® Gold". Fix how the file
+   name is read so the ® sign does not break, and show this channel as
+   "SYBR Gold".
+3. Preview for gels without a JPEG: if a gel has no .jpg but has a normal
+   .tif (not the .raw16.tif), make the preview from the .tif with Pillow.
+   Save it as a small cached copy that the tool owns. Do not change the
+   .tif itself.
+4. On the list page, show a short hint when a gel has no preview at all:
+   "No JPEG or TIF found. Export one from the imager software."
+
+==================================================
+PART 2: presets per gel type
+==================================================
+1. In gel_settings.json, each gel type (denaturing, native) can have a
+   list of preset values for other gel-level fields.
+2. On the gel page, when I pick a gel type, fill in its preset values at
+   once. Only fill fields that are still empty, so nothing I typed is
+   overwritten.
+3. Add this preset for "denaturing" to both settings files
+   (settings_templates/s1_minicircle.json and
+   /Users/gilithelegend/Desktop/Geli/S1_110bp_minicircle_gels/gel_settings.json):
+     Acrylamide %: 10
+     Pre-run: 1 hour
+     Power: 450 V
+   Leave "native" with no preset for now.
+4. Add a button "Save these values as the preset for this gel type" on
+   the gel page.
+5. In my project folder, change only gel_settings.json. Do not touch any
+   image or notes file there.
+
+==================================================
+PART 3: README section
+==================================================
+Add this section to README.md, right after the title:
+
+## Why I built this
+
+During my lab rotation I ran many gels. The imager saves each scan under a
+name that holds only the date, the time and the dye, for example
+`AFEK 2026-12-23 15h29m01s(Fluorescein).jpg`. Nothing in the name says
+which experiment the gel belongs to, what was loaded in each lane, or
+whether the gel worked. By the end of the rotation I had lost track of
+which gel was which.
+
+At the end of a rotation the project is handed to the next person, and
+they need to understand every gel without asking me. Gel Image Organizer
+is my answer to that. It reads the scanner file names, groups the files of
+each scan into one gel, and lets me record what each gel and each lane is.
+The annotations are saved next to the images, so the whole folder can be
+handed over and understood by someone who was not there.
+
+==================================================
+PART 4: band labels (the biggest part, do it last)
+==================================================
+1. Marking a band
+   - In part 3 of the gel page (Picture), I click on the gel image at the
+     height of a band. A thin horizontal line appears across the image at
+     that height.
+   - A small form appears for that line: a dropdown to pick the band name,
+     and one tick box per lane ("which lanes have this band"). All lanes
+     start ticked, with "tick all" and "untick all" buttons.
+   - I can add several bands. Each band is listed under the image with its
+     name, its lanes and a "remove" button. I can re-click to move a line.
+
+2. Band names come from the project settings file, not from the code.
+   For denaturing S1 gels: stuck in well / DS MC (closed circle) /
+   SS MC (other strand nicked) / SS linear, full length / short fragment /
+   smear.
+   For native library PCR gels: library product (~170 bp) / higher bands /
+   primers or primer dimer / ladder band (size).
+   The list offered depends on the gel's experiment type. The dropdown
+   also has "Add new option...", like the other dropdowns. There is no
+   "unknown" choice.
+
+3. Saving
+   Save the bands in the gel's JSON notes file. Each band has: name,
+   vertical position as a percentage of the image height, and the list of
+   lane numbers that have it. Bands are saved with the Save button, like
+   everything else. Old notes without bands must still load.
+
+4. Annotated image
+   Add a white margin on the right side of the annotated image. For each
+   band, draw a short tick at the band's height and write the band name
+   next to it. Do not draw lines across the gel itself.
+
+5. Other places
+   - "Copy annotation from this gel" also copies the bands.
+   - CSV export: add a "bands" column that lists, for each lane, the names
+     of the bands ticked for that lane.
+
+When everything is done, tell me in plain words what changed and remind
+me of the command that starts the app.
+
 ## Follow-up: minicircle label and hidden gels
 
 Two changes. Do both, then run all tests, update README.md, EXPLAIN.md and

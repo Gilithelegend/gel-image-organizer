@@ -15,6 +15,14 @@
     "last_lane_position": 92
   },
   "field_defaults": {"gel": {}, "lane": {}},
+  "gel_type_presets": {
+    "denaturing": {
+      "acrylamide_percent": 10,
+      "pre_run": "1 hour",
+      "power": "450 V"
+    },
+    "native": {}
+  },
   "gel_fields": [
     {"name": "details", "label": "Details", "type": "text"},
     {"name": "experiment_type", "label": "Experiment type", "type": "select", "options": ["S1 titration", "S1 time course", "S1 single time point", "nick control", "gel purification", "library PCR check", "other"]},

@@ -400,6 +400,50 @@ def test_save_and_apply_project_defaults(tmp_path):
     assert client.get("/").data.count(b"<td>no</td>") == 2
 
 
+# Save a gel-type preset into settings without saving annotations or images.
+def test_save_gel_type_preset_updates_only_project_settings(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    image_path = project_folder / "LAB 2026-12-25 10h11m12s.jpg"
+    write_test_jpeg(image_path)
+    original_image = image_path.read_bytes()
+    app = create_app(tmp_path)
+    app.config["TESTING"] = True
+    client = app.test_client()
+    client.post(
+        "/project/Project/settings", data={"template": "s1_minicircle.json"}
+    )
+    gel_url = "/gel/Project/LAB%202026-12-25%2010h11m12s"
+    page = client.get(gel_url)
+
+    assert page.status_code == 200
+    assert b"Save these values as the preset for this gel type" in page.data
+    assert b'"acrylamide_percent": 10' in page.data
+    assert b'"pre_run": "1 hour"' in page.data
+    assert b'"power": "450 V"' in page.data
+
+    response = client.post(
+        gel_url + "/gel-type-preset",
+        data={
+            "gel_gel_type": "denaturing",
+            "gel_acrylamide_percent": "12",
+            "gel_pre_run": "45 min",
+            "gel_power": "500 V",
+        },
+    )
+
+    settings = load_settings(project_folder / "gel_settings.json")
+    assert response.status_code == 302
+    assert settings["gel_type_presets"]["denaturing"] == {
+        "acrylamide_percent": 12.0,
+        "pre_run": "45 min",
+        "power": "500 V",
+    }
+    assert settings["gel_type_presets"]["native"] == {}
+    assert not (project_folder / "LAB 2026-12-25 10h11m12s.json").exists()
+    assert image_path.read_bytes() == original_image
+
+
 # Show unrecognized files on their own page.
 def test_unrecognized_files_page():
     response = make_test_client().get("/unrecognized")

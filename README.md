@@ -130,6 +130,12 @@ gel values and first-lane values there. Each field dropdown has "Other..." and
 "Add new option..." as its last choices. Selecting Other reveals a text box
 for an unlisted value.
 
+`gel_type_presets` maps each gel type to values for other gel-level fields.
+The S1 template starts with a denaturing preset of 10% acrylamide, a 1-hour
+pre-run, and 450 V; native has no preset. Changing gel type fills only fields
+that are blank. Use "Save these values as the preset for this gel type" to
+store the current non-empty gel values in this project's settings.
+
 Notes remain in one JSON file per gel in its project folder, for example:
 
 ```text

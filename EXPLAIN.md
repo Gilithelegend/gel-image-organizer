@@ -87,7 +87,8 @@ templates, and band-name lists without putting those choices in Python code.
 This function checks that a settings object has the lists and field definitions
 the forms need, including gel and lane field defaults. It removes the retired
 linked-scan setting when loading an older project file and raises a clear error
-for malformed configuration.
+for malformed configuration. Gel-type presets are optional for older settings;
+when present, their gel types and field names must exist in the settings.
 
 #### `load_settings(settings_path)`
 
@@ -250,7 +251,8 @@ per request, even when that project has several gels.
 
 This function picks the lane fields for the gel's experiment type and finds
 project tags and other annotated gels. The gel page uses them for tag buttons
-and the copy-from-gel dropdown.
+and the copy-from-gel dropdown. It also passes gel-type presets to the page so
+the browser can fill blank fields when a gel type is selected.
 
 #### `read_field_value(field, form, field_name)`
 
@@ -311,6 +313,12 @@ its values in the form. It does not write notes.
 
 This route stores the form's gel-level values and first-lane values in the
 project settings JSON without saving the gel's notes.
+
+#### `save_gel_type_preset(gel_id)`
+
+This route validates the current non-empty gel fields and saves them under the
+selected gel type in `gel_type_presets`. It changes project settings only; it
+does not save the gel's notes or touch its images.
 
 #### `project_settings(project)`
 
@@ -399,8 +407,9 @@ option choices; the extra text box is hidden until Other is selected.
 ### `static/annotations.js`
 
 This small JavaScript file shows "other" text boxes, adds project tags to the
-tag box, saves added settings choices, and fills lane values. The comments
-explain each browser action in simple terms.
+tag box, saves added settings choices, fills lane values, and applies gel-type
+presets without replacing non-empty fields. The comments explain each browser
+action in simple terms.
 
 #### `addTag(button)`
 

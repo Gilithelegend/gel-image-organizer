@@ -23,6 +23,9 @@ def validate_settings(settings: object) -> dict:
         raise ValueError("Field defaults must be an object.")
     if not isinstance(settings.get("band_names"), dict):
         raise ValueError("Settings must include band-name lists.")
+    gel_type_presets = settings.get("gel_type_presets", {})
+    if not isinstance(gel_type_presets, dict):
+        raise ValueError("Gel-type presets must be an object.")
     if not all(isinstance(item, str) for item in settings["experiment_types"]):
         raise ValueError("Experiment types must be text choices.")
     if not all(
@@ -57,6 +60,19 @@ def validate_settings(settings: object) -> dict:
 
     gel_field_names = {field["name"] for field in settings["gel_fields"]}
     lane_field_names = {field["name"] for field in settings["lane_fields"]}
+    gel_type_field = next(
+        (field for field in settings["gel_fields"] if field["name"] == "gel_type"),
+        None,
+    )
+    gel_types = set(gel_type_field.get("options", [])) if gel_type_field else set()
+    for gel_type, preset in gel_type_presets.items():
+        if (
+            gel_type not in gel_types
+            or not isinstance(preset, dict)
+            or "gel_type" in preset
+            or not set(preset).issubset(gel_field_names)
+        ):
+            raise ValueError("A gel-type preset names invalid fields or gel types.")
     for level, field_names in (
         ("gel", gel_field_names),
         ("lane", lane_field_names),
@@ -82,6 +98,7 @@ def validate_settings(settings: object) -> dict:
         for name in field_names
     ):
         raise ValueError("A lane template names a field that is not configured.")
+    settings["gel_type_presets"] = gel_type_presets
     return settings
 
 

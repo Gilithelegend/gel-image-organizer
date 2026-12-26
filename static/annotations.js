@@ -173,11 +173,49 @@ function fillSeries() {
     });
 }
 
+// Fill only blank gel fields when the selected gel type has a preset.
+function applyGelTypePreset(select) {
+    const preset = window.gelTypePresets?.[select.value] || {};
+    Object.entries(preset).forEach(([name, value]) => {
+        const key = `gel_${name}`;
+        const controls = [...document.querySelectorAll("[data-field-key]")]
+            .filter(control => control.dataset.fieldKey === key);
+        if (!controls.length) {
+            return;
+        }
+        if (controls[0].type === "checkbox") {
+            if (controls.some(control => control.checked)) {
+                return;
+            }
+            const values = Array.isArray(value) ? value : [value];
+            controls.forEach(control => {
+                control.checked = values.includes(control.value);
+            });
+        } else {
+            if (controls[0].value) {
+                return;
+            }
+            const control = controls.find(item => item.tagName === "SELECT");
+            if (control && ![...control.options].some(
+                option => option.value === String(value)
+            )) {
+                control.value = "__other__";
+                document.getElementById(`other_${key}`).value = value;
+                updateOtherInput(control);
+            } else {
+                controls[0].value = value;
+            }
+        }
+    });
+}
+
 document.querySelectorAll("select[data-field-name]").forEach(select => {
     select.dataset.previousValue = select.value;
     updateOtherInput(select);
     select.addEventListener("change", () => changeDropdown(select));
 });
+document.getElementById("gel_gel_type")
+    ?.addEventListener("change", event => applyGelTypePreset(event.target));
 document.querySelectorAll(".tag-choice")
     .forEach(button => button.addEventListener("click", () => addTag(button)));
 document.getElementById("fill-series")
