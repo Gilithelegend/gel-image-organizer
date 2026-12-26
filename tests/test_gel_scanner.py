@@ -43,3 +43,19 @@ def test_scan_rejects_missing_folder(tmp_path):
         assert str(missing_folder) in str(error)
     else:
         raise AssertionError("Expected FileNotFoundError")
+
+
+# Group the app's annotated PNG beside its original scanner files.
+def test_scan_groups_annotated_png_with_its_gel(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    (project_folder / "LAB_2026-11-19_16h32m34s.jpg").touch()
+    (project_folder / "LAB 2026-11-19 16h32m34s.annotated.png").touch()
+
+    gels, _ = scan_gel_folder(tmp_path)
+
+    assert len(gels) == 1
+    assert gels[0]["preview"] == "LAB_2026-11-19_16h32m34s.jpg"
+    assert gels[0]["annotated_preview"] == (
+        "LAB 2026-11-19 16h32m34s.annotated.png"
+    )

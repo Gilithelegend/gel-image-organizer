@@ -44,9 +44,19 @@ def load_annotation(notes_path: Path, settings: dict | None = None) -> dict:
     else:
         annotation = {}
 
+    if "gel" not in annotation and isinstance(annotation.get("lanes"), str):
+        annotation["legacy_lanes"] = annotation["lanes"]
+        annotation["lanes"] = []
     gel_values = annotation.get("gel", {})
     lanes = annotation.get("lanes", [])
-    if not isinstance(gel_values, dict) or not isinstance(lanes, list):
+    linked_scans = annotation.get("linked_scans", [])
+    if (
+        not isinstance(gel_values, dict)
+        or not isinstance(lanes, list)
+        or not all(isinstance(lane, dict) for lane in lanes)
+        or not isinstance(linked_scans, list)
+        or not all(isinstance(item, dict) for item in linked_scans)
+    ):
         raise ValueError("Gel annotations and lanes must have valid JSON shapes.")
     saved_title = annotation.get("title", "")
     if not isinstance(saved_title, str):
@@ -63,10 +73,19 @@ def load_annotation(notes_path: Path, settings: dict | None = None) -> dict:
         lane_count = int(
             settings["defaults"].get("lane_count", 10) if settings else 10
         )
+    if settings:
+        lane_count_field = next(
+            field
+            for field in settings["gel_fields"]
+            if field["name"] == "lane_count"
+        )
+        allowed_counts = {int(option) for option in lane_count_field["options"]}
+        if lane_count not in allowed_counts:
+            raise ValueError("The saved number of lanes is not supported.")
     annotation["title"] = saved_title
     annotation["gel"] = merged_gel_values
     annotation["lanes"] = resize_lanes(lanes, lane_count)
-    annotation.setdefault("linked_scans", [])
+    annotation["linked_scans"] = linked_scans
     return annotation
 
 
@@ -82,13 +101,45 @@ def save_annotation(notes_path: Path, annotation: dict) -> None:
 
 
 # Make the requested date, experiment, details, and time display name.
-def make_display_name(gel: dict, annotation: dict) -> tuple[str, bool]:
+def make_display_name(
+    gel: dict, annotation: dict, settings: dict | None = None
+) -> tuple[str, bool]:
     values = annotation["gel"]
     details = values.get("details") or annotation.get("title", "")
     experiment_type = values.get("experiment_type", "")
+    defaults = {}
+    if settings:
+        defaults.update(settings["defaults"])
+        defaults.update(
+            {
+                field["name"]: field["default"]
+                for field in settings["gel_fields"]
+                if "default" in field
+            }
+        )
+    saved_gel_values = any(
+        value not in ("", None, [])
+        and not values_match(value, defaults[name])
+        for name, value in values.items()
+        if name not in {"details", "experiment_type"} and name in defaults
+    ) or any(
+        value not in ("", None, [])
+        for name, value in values.items()
+        if name not in {
+            "details", "experiment_type", "lane_count", "thickness_mm",
+            "first_lane_position", "last_lane_position",
+        } and name not in defaults
+    )
+    legacy_notes = any(
+        value not in ("", None, [])
+        for key, value in annotation.items()
+        if key not in {"title", "gel", "lanes", "linked_scans"}
+    )
     annotated = bool(
         details
         or experiment_type
+        or saved_gel_values
+        or legacy_notes
         or any(any(str(value) for value in lane.values()) for lane in annotation["lanes"])
     )
     if not annotated:
@@ -98,7 +149,7 @@ def make_display_name(gel: dict, annotation: dict) -> tuple[str, bool]:
     if experiment_type:
         parts.append(re.sub(r"[\s_]+", "-", experiment_type.strip()))
     if details:
-        parts.append(re.sub(r"[\s_]+", "-", details.strip()))
+        parts.append(re.sub(r"\s+", "-", details.strip()))
     parts.append(gel["time"][:2] + gel["time"][3:5])
     return "_".join(parts), True
 
@@ -106,6 +157,14 @@ def make_display_name(gel: dict, annotation: dict) -> tuple[str, bool]:
 # Return searchable text from the display name and saved annotation content.
 def annotation_search_text(display_name: str, annotation: dict) -> str:
     return f"{display_name} {json.dumps(annotation, ensure_ascii=False)}".casefold()
+
+
+# Compare saved form values with defaults, including numeric text from dropdowns.
+def values_match(first, second) -> bool:
+    try:
+        return float(first) == float(second)
+    except (TypeError, ValueError):
+        return first == second
 
 
 # Return one export row for each lane with its gel-level context repeated.
@@ -145,7 +204,11 @@ def make_export_rows(gels: list[dict]) -> tuple[list[str], list[dict]]:
                 "time": gel["time"],
                 "channel": gel["channel"],
                 "experiment_type": annotation["gel"].get("experiment_type", ""),
-                "original_files": "; ".join(gel["files"]),
+                "original_files": "; ".join(
+                    filename
+                    for filename in gel["files"]
+                    if filename != gel.get("annotated_preview")
+                ),
                 "linked_scans": annotation.get("linked_scans", []),
                 "lane_number": lane_number,
             }

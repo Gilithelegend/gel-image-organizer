@@ -28,9 +28,8 @@ This file is the beginner-oriented guide to every code, test, template, and samp
 
 ### `requirements.txt`
 
-This file lists Flask, which serves the local web pages, and pytest, which runs
-the tests. Installing from this file gives the app and test runner what they
-need.
+This file lists Flask, pytest, and Pillow. Flask serves the local web pages,
+pytest runs the tests, and Pillow creates and validates annotated image copies.
 
 ## Python files and functions
 
@@ -96,6 +95,16 @@ can be selected.
 This function validates a chosen template and writes a project-local copy
 named `gel_settings.json`. It refuses to write through a symlink.
 
+#### `save_settings(settings_path, settings)`
+
+This function validates and writes changed project settings. The editable
+dropdown and band-name controls use it after adding a new choice.
+
+#### `add_dropdown_option(settings, field_name, option)`
+
+This function appends a new choice to a configured dropdown or band-name list.
+It updates experiment type choices in both the field and the experiment list.
+
 ### `gel_annotations.py`
 
 This file loads and saves gel-level and lane-level annotation data in the
@@ -118,7 +127,8 @@ configured lane counts.
 
 This function reads the per-gel JSON, merges configured defaults, and ensures
 there is one lane record per lane. It preserves prior note keys and carries an
-older title into the Details field.
+older title into the Details field, while the gel page keeps other legacy
+notes visible in a Previous notes section.
 
 #### `save_annotation(notes_path, annotation)`
 
@@ -131,6 +141,12 @@ This function combines the scan date, experiment type, Details, and compact
 scan time for an annotated gel. Until annotation exists, it returns scanner
 time and marks the record unannotated.
 
+#### `values_match(first, second)`
+
+This helper compares a saved value with its configured default, including
+numbers submitted as text. It prevents default values alone from making a gel
+look annotated.
+
 #### `annotation_search_text(display_name, annotation)`
 
 This function turns the display name and saved annotation into case-insensitive
@@ -141,6 +157,28 @@ search text. The list page uses it for names, minicircles, and notes.
 This function repeats gel-level information and original filenames into one
 CSV row per lane. The export can therefore be read without looking up data in
 the app.
+
+### `gel_image.py`
+
+This file makes an annotated PNG copy from the original JPEG and safely
+converts a user-uploaded PNG or JPG to the same app-owned output name. It
+never writes to the original image path.
+
+#### `make_lane_label(lane, lane_number)`
+
+This function makes a compact label from the minicircle, enzyme, dilution, and
+time for sample lanes. Other lane roles use their role name.
+
+#### `create_annotated_image(source_path, output_path, annotation, display_name)`
+
+This function puts rotated lane labels and the display name in a white strip
+above a copy of the source image. It uses the saved lane percentages and writes
+only the separate `.annotated.png` file.
+
+#### `save_uploaded_annotated_image(upload, output_path)`
+
+This function verifies a PNG or JPEG upload and converts it to the app's PNG
+output. It uses a fixed output path rather than trusting the uploaded filename.
 
 ### `app.py`
 
@@ -186,6 +224,16 @@ This function updates gel and lane values from the submitted form and checks
 lane counts, label positions, and linked scans. Existing hidden lane values
 remain intact when an experiment type changes the visible fields.
 
+#### `update_annotation_from_form(gel, form, annotation, settings)`
+
+This helper gets the other gels in the same project and validates the submitted
+linked-scan choices. It then reads the form values using the project's settings.
+
+#### `annotated_image_path(gel)`
+
+This helper makes the fixed `<gel name>.annotated.png` destination beside the
+gel's files. It does not use a client-supplied path.
+
 #### `create_app(main_folder)`
 
 This function checks the input folder, creates the Flask app, and registers the web routes. Tests call it with sample or temporary folders, and the command-line program calls it with the user's folder.
@@ -206,6 +254,11 @@ into that project's folder.
 This route makes a downloadable CSV with one row per lane and repeats the
 gel-level context and original filenames. It does not modify any gel file.
 
+#### `add_project_option(project)`
+
+This route adds a dropdown or band-name option to the project's JSON settings.
+It checks the requested choice against the settings schema before writing it.
+
 #### `unrecognized_files()`
 
 This route scans the same main folder and displays filenames that do not match the recognized image-export pattern. It keeps unexpected filenames visible without preventing the gel list from loading.
@@ -213,6 +266,23 @@ This route scans the same main folder and displays filenames that do not match t
 #### `gel_image(gel_id)`
 
 This route serves the JPEG only when it belongs to a gel returned by the scanner. It returns a not-found response when the gel or its preview does not exist.
+
+#### `gel_annotated_image(gel_id)`
+
+This route serves an annotated PNG only when the scanner associates it with
+that gel. It does not accept a filesystem path from the browser.
+
+#### `make_annotated_image(gel_id)`
+
+This route saves the current annotation and asks Pillow to create the labeled
+copy from the registered JPEG preview. It reports invalid source images or
+lane-position values instead of changing the original.
+
+#### `upload_annotated_image(gel_id)`
+
+This route accepts only an image upload in PNG or JPEG format and saves its
+converted copy to the app-owned annotated filename. It never uses the uploaded
+filename as a path.
 
 #### `gel_detail(gel_id)`
 
@@ -235,20 +305,49 @@ project setup links, and the CSV export action.
 ### `templates/gel.html`
 
 This template shows the original preview and files beside the structured
-annotation form. It renders configured gel fields, linked scans, and one
-settings-driven row for each lane.
+annotation form and any existing annotated copy. It renders configured gel
+fields, linked scans, lane editing shortcuts, and one settings-driven row per
+lane.
 
 ### `templates/project.html`
 
 This template lets a user choose a starter settings JSON for a project that
 does not yet have its own settings file. It confirms when project settings are
-already installed.
+already installed and provides controls for editing band-name lists.
 
 ### `templates/_fields.html`
 
 This template macro renders text, number, textarea, dropdown, and checkbox-list
 controls from settings field definitions. Reusing the macro keeps the gel and
-lane forms consistent.
+lane forms consistent, and exposes the configured "other" and add-option
+controls.
+
+### `static/annotations.js`
+
+This small JavaScript file shows "other" text boxes, saves added settings
+choices, fills a series of lane values, and copies selected lane ranges. The
+comments explain each browser action in simple terms.
+
+#### `updateOtherInput(select)`
+
+This function shows the extra text box only while the matching dropdown's
+"other" item is selected. It keeps unused custom-value boxes out of the way.
+
+#### `addOption(button)`
+
+This function asks for a new option and sends it to the project settings
+route. It adds the saved option to the open dropdown without reloading the gel.
+
+#### `fillSeries()`
+
+This function fills one chosen field in the checked lane rows from a
+comma-separated list. It requires exactly one value for each selected row.
+
+#### `copyLaneBlock()`
+
+This function copies all configured lane values between the selected source
+and destination ranges. It checks that both ranges have the same number of
+lanes and that each range exists.
 
 ### `templates/unrecognized.html`
 
@@ -303,6 +402,12 @@ This test checks that a gel can exist without a JPEG and that an existing JSON n
 
 This test checks that scanning a nonexistent main folder raises a clear `FileNotFoundError`. The pytest temporary path keeps the test independent from real lab folders.
 
+#### `test_scan_groups_annotated_png_with_its_gel(tmp_path)`
+
+This test places an annotated PNG next to the original scanner file and checks
+that both appear under one gel record. It also checks that the JPEG remains
+the original preview.
+
 ### `tests/test_app.py`
 
 This file checks Flask pages, settings selection, annotation saving, filtering,
@@ -312,6 +417,16 @@ saving annotations leaves original image bytes unchanged.
 #### `make_test_client()`
 
 This helper creates the Flask app with the included sample folder and returns a client that can request pages without starting a real server. The page tests reuse it to stay short.
+
+#### `write_test_jpeg(image_path)`
+
+This helper creates a small valid JPEG for image-copy tests. The tests compare
+its original bytes after annotation generation and upload.
+
+#### `test_legacy_notes_remain_visible(tmp_path)`
+
+This test loads a pre-structured notes file after installing project settings.
+It checks that the prior title and free-text notes still appear on the gel page.
 
 #### `test_gel_list_shows_gels_and_default_sort()`
 
@@ -332,8 +447,8 @@ This test checks that an existing registered preview can be served and a gel wit
 #### `test_gel_page_saves_annotation_and_exports_csv(tmp_path)`
 
 This test installs project settings, saves gel and lane values, and checks the
-display name, search/filter routes, and CSV export. It also compares image
-bytes before and after saving to make sure the original was not changed.
+display name, search/filter routes, and CSV export. It also generates and
+uploads annotated copies, then compares original image bytes before and after.
 
 ### `tests/test_gel_settings.py`
 
@@ -355,6 +470,26 @@ created.
 
 This test checks the display name assembled from scan and annotation values.
 It also verifies that a lane export row contains original filenames.
+
+#### `test_add_dropdown_option_and_band_name(tmp_path)`
+
+This test adds one dropdown choice and one band name to a project's settings
+file. It reloads the file and confirms both additions were saved.
+
+### `tests/test_gel_image.py`
+
+This file checks the compact text labels used in annotated image copies. It
+covers both sample-specific details and role-only control labels.
+
+#### `test_make_sample_lane_label()`
+
+This test checks that sample labels include minicircle, enzyme, dilution, and
+time in the expected order.
+
+#### `test_make_control_lane_label()`
+
+This test checks that a control label uses its lane role rather than sample
+details.
 
 ### `settings_templates/s1_minicircle.json`
 

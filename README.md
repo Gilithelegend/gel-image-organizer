@@ -64,6 +64,18 @@ Linked scans can point to other gels in the same project. Export all
 annotations from the list page to a CSV with one row per lane and the original
 filenames.
 
+On the gel page, select lane rows and fill a field with comma-separated
+values, or copy one lane range onto another. The editable "Add option" controls
+save new dropdown and band-name choices to `gel_settings.json`.
+
+The "Make annotated image" button uses Pillow to create a new PNG beside the
+gel files. It adds a white strip above a copy of the original JPEG, places
+rotated lane labels using the first/last lane percentages, and writes the
+display name in the strip. The original JPEG is only read and is never
+modified. You can upload your own PNG or JPG to replace that app-owned
+`<gel name>.annotated.png` copy. The list scanner recognizes the generated
+copy as belonging to its gel.
+
 ## Project settings
 
 Each project folder can have one `gel_settings.json` file. On the project
@@ -91,12 +103,13 @@ Details part of the display name when the gel is opened with project settings.
 
 ## Safety and scope
 
-The app only creates or updates its per-gel JSON notes and per-project JSON
-settings; CSV export is sent as a download. It never renames, moves, edits, or
-deletes original image files, and it does not follow symlinked project folders
-or image files. The app runs locally and does not upload lab data. Drawing
-bands, automatic band detection, user accounts, a database, and online hosting
-are not included.
+The app only creates or updates its per-gel JSON notes, per-project JSON
+settings, and its own `.annotated.png` copies; CSV export is sent as a
+download. It never renames, moves, edits, or deletes original image files, and
+it does not follow symlinked project folders or image files. The app runs
+locally and does not upload lab data. Interactive band placement,
+quantification, automatic band detection, user accounts, a database, and
+online hosting are not included.
 
 The `sample_data/` folder contains tiny fake text placeholders with realistic
 filenames for tests and a quick demo; they are not real or viewable gel images.
@@ -111,7 +124,7 @@ cd gel-image-organizer
 ```
 
 Python 3.10 or newer is required. Create a virtual environment and install the
-app and test dependencies:
+app and test dependencies, including Pillow for the annotated image copies:
 
 ```sh
 python3 -m venv .venv

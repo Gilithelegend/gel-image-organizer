@@ -18,6 +18,25 @@ def validate_settings(settings: object) -> dict:
         raise ValueError("Settings must include defaults.")
     if not isinstance(settings.get("linked_scan_types"), list):
         raise ValueError("Settings must include linked-scan relationship choices.")
+    if not all(
+        isinstance(item, str) for item in settings["linked_scan_types"]
+    ):
+        raise ValueError("Linked-scan relationships must be text choices.")
+    if not isinstance(settings.get("band_names"), dict):
+        raise ValueError("Settings must include band-name lists.")
+    if not all(isinstance(item, str) for item in settings["experiment_types"]):
+        raise ValueError("Experiment types must be text choices.")
+    if not all(
+        isinstance(options, list)
+        and all(isinstance(item, str) for item in options)
+        for options in settings["lane_fields_by_experiment"].values()
+    ):
+        raise ValueError("Lane templates must contain lists of field names.")
+    if not all(
+        isinstance(names, list) and all(isinstance(name, str) for name in names)
+        for names in settings["band_names"].values()
+    ):
+        raise ValueError("Band-name entries must be lists of text.")
 
     for field_list in (settings["gel_fields"], settings["lane_fields"]):
         for field in field_list:
@@ -32,6 +51,31 @@ def validate_settings(settings: object) -> dict:
                 field.get("options"), list
             ):
                 raise ValueError(f"The {field['name']} field needs an options list.")
+            if field["type"] in {"select", "checkboxes"} and not all(
+                isinstance(option, str) for option in field["options"]
+            ):
+                raise ValueError(f"The {field['name']} options must be text.")
+
+    gel_field_names = {field["name"] for field in settings["gel_fields"]}
+    lane_field_names = {field["name"] for field in settings["lane_fields"]}
+    required_gel_fields = {
+        "details", "experiment_type", "lane_count",
+        "first_lane_position", "last_lane_position",
+    }
+    if not required_gel_fields.issubset(gel_field_names):
+        raise ValueError("Settings are missing required gel fields.")
+    if not isinstance(settings.get("default_lane_fields"), list):
+        raise ValueError("Settings must include default lane field names.")
+    lane_templates = [
+        *settings["lane_fields_by_experiment"].values(),
+        settings["default_lane_fields"],
+    ]
+    if any(
+        name not in lane_field_names
+        for field_names in lane_templates
+        for name in field_names
+    ):
+        raise ValueError("A lane template names a field that is not configured.")
     return settings
 
 
@@ -64,3 +108,39 @@ def copy_settings_template(template_path: Path, settings_path: Path) -> None:
     with settings_path.open("w", encoding="utf-8") as settings_file:
         json.dump(settings, settings_file, indent=2, ensure_ascii=False)
         settings_file.write("\n")
+
+
+# Save project settings after checking the field schema.
+def save_settings(settings_path: Path, settings: dict) -> None:
+    validate_settings(settings)
+    if settings_path.is_symlink():
+        raise ValueError("Refusing to write through a symlink as a settings file.")
+    with settings_path.open("w", encoding="utf-8") as settings_file:
+        json.dump(settings, settings_file, indent=2, ensure_ascii=False)
+        settings_file.write("\n")
+
+
+# Add a new choice to a configured dropdown or one of the band-name lists.
+def add_dropdown_option(settings: dict, field_name: str, option: str) -> None:
+    if not isinstance(field_name, str) or not isinstance(option, str) or not option.strip():
+        raise ValueError("Enter a non-empty option.")
+    if field_name.startswith("band_names:"):
+        category = field_name.split(":", 1)[1]
+        options = settings["band_names"].get(category)
+        if not isinstance(options, list):
+            raise ValueError("Band-name list not found.")
+        if option.strip() not in options:
+            options.append(option.strip())
+        return
+
+    for field_list in (settings["gel_fields"], settings["lane_fields"]):
+        for field in field_list:
+            if field["name"] == field_name and field["type"] == "select":
+                if option.strip() not in field["options"]:
+                    field["options"].append(option.strip())
+                if field_name == "experiment_type" and option.strip() not in settings[
+                    "experiment_types"
+                ]:
+                    settings["experiment_types"].append(option.strip())
+                return
+    raise ValueError(f"Dropdown field not found: {field_name}")

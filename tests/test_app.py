@@ -1,6 +1,9 @@
+from io import BytesIO
+import json
 from pathlib import Path
 
 from app import create_app
+from PIL import Image
 
 
 SAMPLE_DATA = Path(__file__).parent.parent / "sample_data"
@@ -11,6 +14,41 @@ def make_test_client():
     app = create_app(SAMPLE_DATA)
     app.config["TESTING"] = True
     return app.test_client()
+
+
+# Create a small real JPEG for image-copy tests.
+def write_test_jpeg(image_path):
+    Image.new("RGB", (200, 100), "navy").save(image_path, format="JPEG")
+
+
+# Keep old note values available after installing structured project settings.
+def test_legacy_notes_remain_visible(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    write_test_jpeg(project_folder / "LAB 2026-12-25 10h11m12s.jpg")
+    (project_folder / "LAB 2026-12-25 10h11m12s.json").write_text(
+        json.dumps(
+            {
+                "title": "Old gel title",
+                "gel_type": "agarose",
+                "lanes": "Ladder\nSample 1",
+                "free_notes": "Old note remains visible",
+            }
+        ),
+        encoding="utf-8",
+    )
+    app = create_app(tmp_path)
+    app.config["TESTING"] = True
+    client = app.test_client()
+    client.post(
+        "/project/Project/settings", data={"template": "s1_minicircle.json"}
+    )
+
+    response = client.get("/gel/Project/LAB%202026-12-25%2010h11m12s")
+
+    assert response.status_code == 200
+    assert b'value="Old gel title"' in response.data
+    assert b"Old note remains visible" in response.data
 
 
 # Show gels with the newest first and scanner time until annotation exists.
@@ -67,7 +105,8 @@ def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
     project_folder = tmp_path / "Project"
     project_folder.mkdir()
     image_path = project_folder / "LAB 2026-12-25 10h11m12s.jpg"
-    image_path.write_bytes(b"sample image bytes")
+    write_test_jpeg(image_path)
+    original_image_bytes = image_path.read_bytes()
     app = create_app(tmp_path)
     app.config["TESTING"] = True
     client = app.test_client()
@@ -83,41 +122,65 @@ def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
     response = client.get(gel_url)
     assert response.status_code == 200
     assert b"no preview" not in response.data
+    assert b"fill-series" in response.data
+    assert b"copy-lanes" in response.data
 
-    response = client.post(
-        gel_url,
-        data={
-            "gel_details": "LacI looping, buffer test 1",
-            "gel_experiment_type": "S1 time course",
-            "gel_gel_type": "denaturing",
-            "gel_thickness_mm": "1",
-            "gel_running_buffer": "TBE",
-            "gel_stain": "SYBR Gold",
-            "gel_lane_count": "10",
-            "gel_loading_dye": "F dye ++",
-            "gel_ladder": "none",
-            "gel_quality_flags": ["saturated"],
-            "gel_after_run": ["quantified"],
-            "gel_first_lane_position": "8",
-            "gel_last_lane_position": "92",
-            "lane_0_lane_role": "sample",
-            "lane_0_minicircle": "HA_5",
-            "lane_0_enzyme": "S1",
-            "lane_0_s1_dilution": "1:10",
-            "lane_0_time_min": "1",
-            "lane_0_replicate": "A",
-            "lane_0_exclude_from_analysis": "no",
-        },
-    )
+    form_data = {
+        "gel_details": "LacI looping, buffer test 1",
+        "gel_experiment_type": "S1 time course",
+        "gel_gel_type": "denaturing",
+        "gel_thickness_mm": "1",
+        "gel_running_buffer": "TBE",
+        "gel_stain": "SYBR Gold",
+        "gel_lane_count": "10",
+        "gel_loading_dye": "F dye ++",
+        "gel_ladder": "none",
+        "gel_quality_flags": ["saturated"],
+        "gel_after_run": ["quantified"],
+        "gel_first_lane_position": "8",
+        "gel_last_lane_position": "92",
+        "lane_0_lane_role": "sample",
+        "lane_0_minicircle": "HA_5",
+        "lane_0_enzyme": "S1",
+        "lane_0_s1_dilution": "1:10",
+        "lane_0_time_min": "1",
+        "lane_0_replicate": "A",
+        "lane_0_exclude_from_analysis": "no",
+    }
+    response = client.post(gel_url, data=form_data)
 
     assert response.status_code == 302
-    assert image_path.read_bytes() == b"sample image bytes"
+    assert image_path.read_bytes() == original_image_bytes
+    invalid_annotation = dict(form_data, gel_first_lane_position="nan")
+    invalid_response = client.post(gel_url, data=invalid_annotation)
+    assert invalid_response.status_code == 400
+    assert image_path.read_bytes() == original_image_bytes
     notes_path = project_folder / "LAB 2026-12-25 10h11m12s.json"
     assert notes_path.is_file()
     saved_data = notes_path.read_text(encoding="utf-8")
     assert '"title": "LacI looping, buffer test 1"' in saved_data
     assert '"experiment_type": "S1 time course"' in saved_data
     assert '"minicircle": "HA_5"' in saved_data
+    assert '"first_lane_position": 8.0' in saved_data
+    assert '"last_lane_position": 92.0' in saved_data
+    dropdown_response = client.post(
+        "/project/Project/options",
+        json={"field": "minicircle", "option": "HA_NEW"},
+    )
+    band_response = client.post(
+        "/project/Project/options",
+        json={
+            "field": "band_names:denaturing_s1",
+            "option": "new experimental band",
+        },
+    )
+    assert dropdown_response.status_code == 200
+    assert band_response.status_code == 200
+    settings_data = (project_folder / "gel_settings.json").read_text(
+        encoding="utf-8"
+    )
+    assert "HA_NEW" in settings_data
+    assert "new experimental band" in settings_data
     saved_page = client.get(response.headers["Location"])
     assert b'value="LacI looping, buffer test 1"' in saved_page.data
     list_page = client.get("/")
@@ -134,3 +197,30 @@ def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
     assert b"original_files" in export.data
     assert b"LAB 2026-12-25 10h11m12s.jpg" in export.data
     assert export.data.count(b"\r\n") == 11
+
+    image_response = client.post(gel_url + "/annotated", data=form_data)
+    assert image_response.status_code == 302
+    annotated_path = project_folder / "LAB 2026-12-25 10h11m12s.annotated.png"
+    assert annotated_path.is_file()
+    assert image_path.read_bytes() == original_image_bytes
+    with Image.open(annotated_path) as annotated_image:
+        assert annotated_image.size[0] == 200
+        assert annotated_image.size[1] > 100
+        assert annotated_image.getpixel((0, 0)) == (255, 255, 255)
+    assert client.get(
+        "/annotated/Project/LAB%202026-12-25%2010h11m12s"
+    ).status_code == 200
+    generated_export = client.get("/export.csv")
+    assert b"annotated.png" not in generated_export.data
+
+    uploaded_image = BytesIO()
+    Image.new("RGB", (30, 20), "red").save(uploaded_image, format="PNG")
+    upload_response = client.post(
+        gel_url + "/annotated-upload",
+        data={"annotated_image": (BytesIO(uploaded_image.getvalue()), "mine.png")},
+        content_type="multipart/form-data",
+    )
+    assert upload_response.status_code == 302
+    with Image.open(annotated_path) as uploaded_copy:
+        assert uploaded_copy.size == (30, 20)
+    assert image_path.read_bytes() == original_image_bytes

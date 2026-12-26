@@ -2,11 +2,13 @@ import argparse
 import csv
 import io
 import json
+import math
 from pathlib import Path
 
 from flask import (
     Flask,
     abort,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -23,11 +25,14 @@ from gel_annotations import (
     resize_lanes,
     save_annotation,
 )
+from gel_image import create_annotated_image, save_uploaded_annotated_image
 from gel_scanner import scan_gel_folder
 from gel_settings import (
+    add_dropdown_option,
     copy_settings_template,
     list_settings_templates,
     load_settings,
+    save_settings,
 )
 
 
@@ -51,7 +56,7 @@ def find_project_folder(main_folder: Path, project: str) -> Path | None:
 # Load a gel's settings and annotation and prepare its display information.
 def add_gel_annotation(gel: dict, settings: dict | None) -> dict:
     annotation = load_annotation(gel["notes_path"], settings)
-    display_name, annotated = make_display_name(gel, annotation)
+    display_name, annotated = make_display_name(gel, annotation, settings)
     gel["annotation"] = annotation
     gel["display_name"] = display_name
     gel["annotated"] = annotated
@@ -132,6 +137,8 @@ def read_field_value(field: dict, form, field_name: str):
             number = float(value)
         except ValueError as error:
             raise ValueError(f"{field['label']} must be a number.") from error
+        if not math.isfinite(number):
+            raise ValueError(f"{field['label']} must be a finite number.")
         if field_name.endswith("position") and not 0 <= number <= 100:
             raise ValueError(f"{field['label']} must be between 0 and 100.")
         return number
@@ -191,6 +198,30 @@ def read_annotation_form(
     annotation["linked_scans"] = linked_scans
     annotation["title"] = gel_values.get("details", annotation.get("title", ""))
     return annotation
+
+
+# Collect valid other gels and apply the submitted structured fields.
+def update_annotation_from_form(
+    gel: dict, form, annotation: dict, settings: dict
+) -> dict:
+    project_gels = [
+        item
+        for item in scan_gel_folder(gel["project_path"].parent)[0]
+        if item["project"] == gel["project"] and item["id"] != gel["id"]
+    ]
+    return read_annotation_form(
+        form,
+        annotation,
+        settings,
+        {item["id"] for item in project_gels},
+    )
+
+
+# Build the fixed output path for the app-owned annotated PNG.
+def annotated_image_path(gel: dict) -> Path:
+    return gel["notes_path"].with_name(
+        f"{gel['notes_path'].stem}.annotated.png"
+    )
 
 
 # Create the Flask app and connect the pages to the supplied gel folder.
@@ -319,6 +350,26 @@ def create_app(main_folder: Path) -> Flask:
             current_settings=current_settings,
         )
 
+    # Add a new dropdown or band-name choice to project settings.
+    @app.post("/project/<path:project>/options")
+    def add_project_option(project: str):
+        project_folder = find_project_folder(app.config["MAIN_FOLDER"], project)
+        if project_folder is None:
+            abort(404)
+        try:
+            settings_path = project_folder / SETTINGS_FILENAME
+            settings = load_settings(settings_path)
+            payload = request.get_json()
+            if not isinstance(payload, dict):
+                raise ValueError("Send a field and option as JSON.")
+            field_name = payload.get("field", "")
+            option = payload.get("option", "")
+            add_dropdown_option(settings, field_name, option)
+            save_settings(settings_path, settings)
+        except (ValueError, FileNotFoundError) as error_message:
+            abort(400, description=str(error_message))
+        return jsonify({"ok": True, "option": option.strip()})
+
     # List one row per lane and download all annotation data as CSV.
     @app.get("/export.csv")
     def export_annotations():
@@ -360,6 +411,56 @@ def create_app(main_folder: Path) -> Flask:
             abort(404)
         return send_from_directory(gel["project_path"], gel["preview"])
 
+    # Serve an annotated PNG only when the scanner associates it with a gel.
+    @app.get("/annotated/<path:gel_id>")
+    def gel_annotated_image(gel_id: str):
+        gel = find_gel(app.config["MAIN_FOLDER"], gel_id)
+        if gel is None or gel["annotated_preview"] is None:
+            abort(404)
+        return send_from_directory(
+            gel["project_path"], gel["annotated_preview"]
+        )
+
+    # Generate a labeled copy from the original JPEG and saved lane values.
+    @app.post("/gel/<path:gel_id>/annotated")
+    def make_annotated_image(gel_id: str):
+        gel = find_gel(app.config["MAIN_FOLDER"], gel_id)
+        if gel is None or gel["preview"] is None:
+            abort(404)
+        settings_path = gel["project_path"] / SETTINGS_FILENAME
+        try:
+            settings = load_settings(settings_path)
+            annotation = load_annotation(gel["notes_path"], settings)
+            annotation = update_annotation_from_form(
+                gel, request.form, annotation, settings
+            )
+            save_annotation(gel["notes_path"], annotation)
+            display_name = make_display_name(gel, annotation, settings)[0]
+            create_annotated_image(
+                gel["project_path"] / gel["preview"],
+                annotated_image_path(gel),
+                annotation,
+                display_name,
+            )
+        except (OSError, ValueError) as error_message:
+            abort(400, description=str(error_message))
+        return redirect(url_for("gel_detail", gel_id=gel_id, saved="yes"))
+
+    # Save an uploaded PNG or JPG as the gel's own annotated PNG copy.
+    @app.post("/gel/<path:gel_id>/annotated-upload")
+    def upload_annotated_image(gel_id: str):
+        gel = find_gel(app.config["MAIN_FOLDER"], gel_id)
+        if gel is None:
+            abort(404)
+        upload = request.files.get("annotated_image")
+        if upload is None:
+            abort(400, description="Choose a PNG or JPG annotated image.")
+        try:
+            save_uploaded_annotated_image(upload, annotated_image_path(gel))
+        except (OSError, ValueError) as error_message:
+            abort(400, description=str(error_message))
+        return redirect(url_for("gel_detail", gel_id=gel_id, saved="yes"))
+
     # Show or save one gel's structured annotations.
     @app.route("/gel/<path:gel_id>", methods=["GET", "POST"])
     def gel_detail(gel_id: str):
@@ -375,26 +476,21 @@ def create_app(main_folder: Path) -> Flask:
         try:
             settings = load_settings(settings_path)
             annotation = load_annotation(gel["notes_path"], settings)
+            display_name, annotated = make_display_name(
+                gel, annotation, settings
+            )
             gel.update(
                 annotation=annotation,
-                display_name=make_display_name(gel, annotation)[0],
-                annotated=make_display_name(gel, annotation)[1],
+                display_name=display_name,
+                annotated=annotated,
             )
         except ValueError as error_message:
             abort(500, description=str(error_message))
 
         if request.method == "POST":
             try:
-                project_gels = [
-                    item
-                    for item in scan_gel_folder(project_folder.parent)[0]
-                    if item["project"] == gel["project"] and item["id"] != gel["id"]
-                ]
-                annotation = read_annotation_form(
-                    request.form,
-                    annotation,
-                    settings,
-                    {item["id"] for item in project_gels},
+                annotation = update_annotation_from_form(
+                    gel, request.form, annotation, settings
                 )
                 save_annotation(gel["notes_path"], annotation)
             except ValueError as error_message:

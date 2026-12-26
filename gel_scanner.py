@@ -52,6 +52,7 @@ def scan_gel_folder(main_folder: Path) -> tuple[list[dict], list[dict[str, str]]
                     "channel": "",
                     "files": [],
                     "preview": None,
+                    "annotated_preview": None,
                     "notes_path": project_folder / f"{gel_name}.json",
                     "project_path": project_folder,
                     "has_notes": False,
@@ -65,6 +66,8 @@ def scan_gel_folder(main_folder: Path) -> tuple[list[dict], list[dict[str, str]]
                 gel["channel"] = ", ".join(sorted(channels))
             if parts["ending"].lower() == ".jpg":
                 gel["preview"] = file_path.name
+            elif parts["ending"].lower() == ".annotated.png":
+                gel["annotated_preview"] = file_path.name
 
     gel_list = list(gels.values())
     for gel in gel_list:
