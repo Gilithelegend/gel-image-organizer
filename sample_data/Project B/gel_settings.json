@@ -1,4 +1,5 @@
 {
+  "_template_source": "generic.json",
   "experiment_types": ["other"],
   "defaults": {
     "lane_count": 10,
@@ -54,5 +55,7 @@
   "default_lane_fields": ["lane_role", "minicircle", "enzyme", "time_min", "replicate", "exclude_from_analysis", "exclude_reason"],
   "lane_fields_by_experiment": {"other": ["lane_role", "minicircle", "enzyme", "time_min", "replicate", "exclude_from_analysis", "exclude_reason"]},
   "band_names": {"denaturing_s1": [], "native_library_pcr": []},
+  "band_name_aliases": {},
+  "gel_type_presets": {},
   "band_names_by_experiment": {"other": "denaturing_s1"}
 }

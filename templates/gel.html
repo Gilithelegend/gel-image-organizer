@@ -201,19 +201,13 @@
                                 <div id="band-guide-line" class="band-guide-line"></div>
                             </div>
                             <div class="band-controls">
-                                <button type="button" id="add-band"
-                                        {% if not band_category %}disabled{% endif %}>
+                                <button type="button" id="add-band">
                                     Add band
                                 </button>
                                 <button type="button" id="cancel-band" hidden>Cancel</button>
                                 <span id="band-mode-hint" hidden>
                                     Click on the picture at the height of the band
                                 </span>
-                                {% if not band_category %}
-                                    <span id="experiment-type-required">
-                                        Choose an experiment type in part 1 first
-                                    </span>
-                                {% endif %}
                             </div>
                         </div>
                         <section id="band-editor" data-lane-count="{{ lanes|length }}">
@@ -235,6 +229,9 @@
                     </div>
                 {% else %}
                     <p id="no-band-picture">No picture is available for this gel.</p>
+                    <div class="band-controls">
+                        <button type="button" id="add-band" disabled>Add band</button>
+                    </div>
                 {% endif %}
                 {% if gel.annotated_preview %}
                     <h3>Annotated copy</h3>
@@ -299,6 +296,6 @@
         window.bandNamesByExperiment = {{ band_names_by_experiment | tojson }};
         window.projectBandNames = {{ settings.band_names | tojson }};
     </script>
-    <script src="{{ url_for('static', filename='annotations.js', v='3') }}"></script>
+    <script src="{{ url_for('static', filename='annotations.js', v='4') }}"></script>
 </body>
 </html>

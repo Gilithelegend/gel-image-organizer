@@ -165,9 +165,11 @@ lane labels using the first/last lane percentages, and writes the display name
 and original filename in small text at the bottom. Lane-label font size scales
 with image width, and the top strip expands to fit the longest label. The
 original JPEG, PNG, or TIF is only read and is never modified. To mark a band,
-first choose an experiment type and click "Add band". A crosshair and guide
-line help place it with one click; Escape or Cancel leaves placement mode. A
-plain click does nothing.
+click "Add band". This works even when the experiment type has no band-name
+mapping, or when no experiment type is selected; in those cases the dropdown
+offers all band names in the project. Only a gel without a picture disables
+the button. A crosshair and guide line help place a band with one click;
+Escape or Cancel leaves placement mode. A plain click does nothing.
 The table beside the picture has a settings-based name dropdown and a checkbox
 for every lane; new bands start with every lane checked, and All/None buttons
 change the lane selection. Drag a line to move it. Selecting a table row or
@@ -204,6 +206,11 @@ names; project defaults are applied to gels that do not yet have an
 annotation. The button on a gel page saves its gel values and first-lane
 values there. Each field dropdown has "Other..." and "Add new option..." as
 its last choices. Selecting Other reveals a text box for an unlisted value.
+When a project settings file is missing newer template keys, the app fills
+only those missing keys from the template recorded in `_template_source`, or
+from the S1 template when the source is unknown. Existing project choices are
+preserved. Adding an experiment type copies the selected type's lane fields
+and band-name setup.
 
 `gel_type_presets` maps each gel type to values for other gel-level fields.
 The S1 template starts with a denaturing preset of 10% acrylamide, a 1-hour

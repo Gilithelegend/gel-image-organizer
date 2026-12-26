@@ -86,6 +86,127 @@ def test_gel_type_presets_are_optional_and_validated(tmp_path):
         raise AssertionError("Invalid preset fields should be rejected.")
 
 
+# Upgrade older project settings from the fallback template without losing choices.
+def test_old_project_settings_get_missing_template_keys(tmp_path):
+    settings = load_settings(TEMPLATES / "generic.json")
+    settings["experiment_types"].append("My experiment")
+    experiment_field = next(
+        field for field in settings["gel_fields"]
+        if field["name"] == "experiment_type"
+    )
+    experiment_field["options"].append("My experiment")
+    minicircle_field = next(
+        field for field in settings["lane_fields"]
+        if field["name"] == "minicircle"
+    )
+    minicircle_field["options"].append("My sample")
+    for key in (
+        "band_names",
+        "band_names_by_experiment",
+        "band_name_aliases",
+        "gel_type_presets",
+    ):
+        settings.pop(key, None)
+
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    settings_path = project_folder / "gel_settings.json"
+    settings_path.write_text(json.dumps(settings), encoding="utf-8")
+
+    upgraded = load_settings(settings_path)
+    persisted = json.loads(settings_path.read_text(encoding="utf-8"))
+
+    assert "My experiment" in upgraded["experiment_types"]
+    upgraded_experiment_field = next(
+        field for field in upgraded["gel_fields"]
+        if field["name"] == "experiment_type"
+    )
+    assert "My experiment" in upgraded_experiment_field["options"]
+    upgraded_minicircle = next(
+        field for field in upgraded["lane_fields"]
+        if field["name"] == "minicircle"
+    )
+    assert "My sample" in upgraded_minicircle["options"]
+    assert upgraded["band_names"]["denaturing_s1"] == [
+        "stuck in well",
+        "DS MC",
+        "SS MC",
+        "SS linear, full length",
+        "short fragment",
+        "smear",
+    ]
+    assert upgraded["band_name_aliases"]
+    assert upgraded["gel_type_presets"]["denaturing"]["power"] == "450 V"
+    assert persisted["_template_source"] == "s1_minicircle.json"
+
+
+# Give new experiment types the prior type's lane and band configuration.
+def test_new_experiment_type_copies_lane_and_band_setup():
+    settings = load_settings(TEMPLATES / "s1_minicircle.json")
+    source_fields = list(
+        settings["lane_fields_by_experiment"]["S1 time course"]
+    )
+
+    add_dropdown_option(
+        settings,
+        "experiment_type",
+        "New S1 experiment",
+        "S1 time course",
+    )
+
+    assert settings["lane_fields_by_experiment"]["New S1 experiment"] == (
+        source_fields
+    )
+    assert settings["band_names_by_experiment"]["New S1 experiment"] == (
+        "denaturing_s1"
+    )
+
+
+# Give a free-text Other experiment the full project band list.
+def test_new_experiment_from_other_gets_fallback_band_list():
+    settings = load_settings(TEMPLATES / "s1_minicircle.json")
+
+    add_dropdown_option(
+        settings,
+        "experiment_type",
+        "Other project experiment",
+        "__other__",
+    )
+    category = settings["band_names_by_experiment"][
+        "Other project experiment"
+    ]
+
+    assert settings["lane_fields_by_experiment"][
+        "Other project experiment"
+    ] == settings["default_lane_fields"]
+    assert settings["band_names"][category] == list(
+        dict.fromkeys(
+            name
+            for names in settings["band_names"].values()
+            for name in names
+        )
+    )
+
+
+# Keep project-wide band choices when adding a name for an unmapped type.
+def test_custom_band_list_starts_with_all_project_names():
+    settings = load_settings(TEMPLATES / "s1_minicircle.json")
+    all_names = list(
+        dict.fromkeys(
+            name
+            for names in settings["band_names"].values()
+            for name in names
+        )
+    )
+
+    add_dropdown_option(settings, "band_names:custom", "project-specific band")
+
+    assert settings["band_names"]["custom"] == [
+        *all_names,
+        "project-specific band",
+    ]
+
+
 # Reject experiment-to-band mappings that use unknown names.
 def test_band_name_templates_are_validated(tmp_path):
     settings = load_settings(TEMPLATES / "s1_minicircle.json")

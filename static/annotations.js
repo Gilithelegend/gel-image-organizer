@@ -91,7 +91,11 @@ async function addOption(select) {
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify({
                     field: select.dataset.fieldName,
-                    option: option.trim()
+                    option: option.trim(),
+                    source_experiment_type:
+                        select.dataset.fieldName === "experiment_type"
+                            ? previousValue
+                            : ""
                 })
             }
         );
@@ -128,6 +132,11 @@ async function addOption(select) {
     select.value = result.option;
     select.dataset.previousValue = result.option;
     updateOtherInput(select);
+    if (select.dataset.fieldName === "experiment_type") {
+        window.bandNamesByExperiment[result.option] = result.band_category;
+        window.projectBandNames = result.band_names;
+        updateBandNameOptions();
+    }
 }
 
 // Handle the two special choices that appear at the end of dropdowns.
@@ -278,6 +287,16 @@ function currentBandCategory() {
     return window.bandNamesByExperiment?.[experimentType?.value];
 }
 
+// Return the current experiment's band names or all project names.
+function currentBandNames() {
+    const category = currentBandCategory();
+    const names = window.projectBandNames?.[category];
+    if (Array.isArray(names) && names.length) {
+        return names;
+    }
+    return [...new Set(Object.values(window.projectBandNames || {}).flat())];
+}
+
 // Refresh the hidden band data and the empty-table message.
 function syncBands() {
     const hiddenInput = document.getElementById("bands-json");
@@ -307,17 +326,6 @@ function updateBandNameOptions() {
     if (!addButton) {
         return;
     }
-    const hasCategory = Boolean(currentBandCategory());
-    addButton.disabled = !hasCategory;
-    const note = document.getElementById("experiment-type-required");
-    if (note) {
-        note.hidden = hasCategory;
-    } else if (!hasCategory) {
-        const message = document.createElement("span");
-        message.id = "experiment-type-required";
-        message.textContent = "Choose an experiment type in part 1 first";
-        addButton.after(message);
-    }
     renderBands();
 }
 
@@ -325,9 +333,10 @@ function updateBandNameOptions() {
 function makeBandNameSelect(band, index) {
     const select = document.createElement("select");
     const category = currentBandCategory();
-    select.dataset.fieldName = category ? `band_names:${category}` : "";
-    select.disabled = !category;
-    const names = window.projectBandNames?.[category] || [];
+    const categoryNames = window.projectBandNames?.[category] || [];
+    const listCategory = categoryNames.length ? category : "custom";
+    select.dataset.fieldName = `band_names:${listCategory}`;
+    const names = currentBandNames();
     names.forEach(name => {
         const option = document.createElement("option");
         option.value = name;
@@ -534,9 +543,6 @@ function finishBandDrag() {
 
 // Turn on the explicit mode for adding a band line.
 function startBandPlacement() {
-    if (!currentBandCategory()) {
-        return;
-    }
     addingBand = true;
     document.getElementById("band-image-wrapper")
         .classList.add("add-band-mode");
@@ -558,16 +564,12 @@ function handlePictureClick(event) {
     if (!addingBand || event.target.closest(".band-line")) {
         return;
     }
-    const category = currentBandCategory();
-    const names = window.projectBandNames?.[category] || [];
-    if (!names.length) {
-        return;
-    }
+    const names = currentBandNames();
     const laneCount = Number(
         document.getElementById("band-editor").dataset.laneCount
     );
     const band = {
-        name: names[0],
+        name: names[0] || "",
         position: bandPositionFromPointer(event),
         lanes: Array.from({length: laneCount}, (_, index) => index + 1)
     };

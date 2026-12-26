@@ -328,6 +328,58 @@ Also:
 - Annotations I already saved must still load.
 Update the tests, README.md, EXPLAIN.md and PROMPTS.md, then commit and push.
 
+## Follow-up request: band settings resilience and export report
+
+Two parts, in this order. After each part run all tests and commit. Push
+once at the end. Update README.md, EXPLAIN.md and PROMPTS.md. Never change,
+rename, move or delete original image files. Saved annotations must keep
+loading. Keep the code simple, with a short comment above each function.
+
+### Part A: reliable band marking and settings upgrades
+
+1. When a project's `gel_settings.json` is missing newer keys, fill only
+   the missing keys from the template it came from, or from
+   `s1_minicircle.json` if the source is unknown. Save the upgrade and keep
+   every existing project choice. Include `band_names`,
+   `band_names_by_experiment`, `band_name_aliases`, and `gel_type_presets`.
+2. If the selected experiment type has no band list, show all project band
+   names rather than disabling Add band.
+3. When "Add new option..." adds an experiment type, copy the lane fields
+   and band list from the type selected immediately before it, and save
+   that configuration in the settings file.
+4. Disable Add band only when there is no picture and show a no-picture
+   message then. With no experiment type selected, Add band still works
+   and offers all project band names.
+5. Test an old settings file, "Other...", and a newly added experiment
+   type. Verify in a real browser that Add band, followed by a picture
+   click on an "Other..." gel, creates a band row.
+
+### Part B: self-contained HTML export report
+
+Add an "Export report" action to the list page. If gels are selected,
+include those; otherwise include all gels visible under the current filters.
+Always exclude hidden gels.
+
+Download one standalone HTML file with embedded pictures and no external
+JavaScript or internet dependency. Use only annotated images with lane
+labels and band names, never plain gel previews. If annotations exist but
+the annotated copy is missing or stale, regenerate it from the saved notes.
+Do not include a picture for an unannotated gel; list those gels at the end
+by name, original filename, and date.
+
+At the top, show a report title, project names, creation date, and gel
+count. Add a summary table with a small annotated image, name linking to its
+section, date, experiment type, minicircles, tags, and conclusion. Give
+each annotated gel a new printed page with its heading, original filename
+and date, large annotated picture, non-empty gel details, lane fields,
+bands and lane numbers, notebook page, conclusion, and next step. Use
+A4-friendly print styles, keep tables from being cut off, scale pictures
+to page width, and limit embedded images to 1600 px wide. The only image
+files the app may write are its own `.annotated.png` files.
+
+Put report generation in a separate module, add tests, and update the
+documentation. When done, explain the changes in plain language.
+
 ## Follow-up request: improve the demo and polish the app
 
 A review of the app found the problems below. Fix them in this order. After

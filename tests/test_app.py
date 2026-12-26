@@ -123,13 +123,13 @@ def test_legacy_notes_remain_visible(tmp_path):
     assert b"Old note remains visible" in response.data
     assert b"old data ignored" not in response.data
     assert b"Linked scans" not in response.data
-    assert re.search(rb'id="add-band"\s+disabled', response.data)
-    assert b"Choose an experiment type in part 1 first" in response.data
+    assert re.search(rb'id="add-band"(?![^>]*disabled)', response.data)
+    assert b"No picture is available for this gel." not in response.data
     assert b"No picture is available for this gel." not in response.data
     assert b'id="top-save"' in response.data
     assert b'id="bottom-save"' in response.data
     assert b"Unsaved changes" not in response.data
-    assert b"annotations.js?v=3" in response.data
+    assert b"annotations.js?v=4" in response.data
 
 
 # Keep the Name save button immediately after its input.
@@ -1007,6 +1007,7 @@ def test_band_marks_save_export_and_render_in_margin(tmp_path):
         assert gel_pixel[2] > 100 and gel_pixel[0] < 20
     assert image_path.read_bytes() == original_image
 
+
     invalid_bands = [
         [{"name": "unknown", "position": 50, "lanes": [1]}],
         [{"name": "smear", "position": 101, "lanes": [1]}],
@@ -1017,3 +1018,70 @@ def test_band_marks_save_export_and_render_in_margin(tmp_path):
         invalid_response = client.post(gel_url, data=invalid_form)
         assert invalid_response.status_code == 400
     assert image_path.read_bytes() == original_image
+
+
+# Allow bands for an experiment without an experiment-specific mapping.
+def test_unmapped_experiment_can_save_project_band_names(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    image_path = project_folder / "LAB 2026-12-25 10h11m12s.jpg"
+    write_test_jpeg(image_path)
+    app = create_app(tmp_path)
+    app.config["TESTING"] = True
+    client = app.test_client()
+    client.post(
+        "/project/Project/settings", data={"template": "s1_minicircle.json"}
+    )
+    gel_url = "/gel/Project/LAB%202026-12-25%2010h11m12s"
+    page = client.get(gel_url)
+    assert b'id="add-band"' in page.data
+    assert b"Choose an experiment type in part 1 first" not in page.data
+
+    settings = load_settings(project_folder / "gel_settings.json")
+    form = make_annotation_form(settings, "Other experiment", "TBE", "HA_5")
+    form["gel_experiment_type"] = "__other__"
+    form["other_gel_experiment_type"] = "Other experiment"
+    form["bands"] = json.dumps(
+        [{"name": "DS MC", "position": 45, "lanes": [1, 2]}]
+    )
+    response = client.post(gel_url, data=form)
+    saved = json.loads(
+        (project_folder / "LAB 2026-12-25 10h11m12s.json").read_text(
+            encoding="utf-8"
+        )
+    )
+
+    assert response.status_code == 302
+    assert saved["bands"] == [
+        {"name": "DS MC", "position": 45.0, "lanes": [1, 2]}
+    ]
+
+
+# Copy the selected experiment's lane and band setup to a new option.
+def test_new_experiment_option_endpoint_copies_setup(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    app = create_app(tmp_path)
+    app.config["TESTING"] = True
+    client = app.test_client()
+    client.post(
+        "/project/Project/settings", data={"template": "s1_minicircle.json"}
+    )
+
+    response = client.post(
+        "/project/Project/options",
+        json={
+            "field": "experiment_type",
+            "option": "New experiment",
+            "source_experiment_type": "S1 time course",
+        },
+    )
+    settings = load_settings(project_folder / "gel_settings.json")
+
+    assert response.status_code == 200
+    assert settings["lane_fields_by_experiment"]["New experiment"] == (
+        settings["lane_fields_by_experiment"]["S1 time course"]
+    )
+    assert settings["band_names_by_experiment"]["New experiment"] == (
+        "denaturing_s1"
+    )

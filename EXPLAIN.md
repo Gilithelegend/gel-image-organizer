@@ -114,8 +114,16 @@ denaturing list is `stuck in well`, `DS MC`, `SS MC`, `SS linear, full length`,
 
 #### `load_settings(settings_path)`
 
-This function reads one project's settings JSON and validates its structure.
-It refuses symlinked settings paths.
+This function reads one project's settings JSON, fills missing keys from its
+source template (or the S1 template when the source is unknown), and validates
+the result. It writes the upgraded settings back while preserving existing
+choices and refuses symlinked settings paths.
+
+#### `upgrade_project_settings(settings_path, settings)`
+
+This helper copies only absent template keys into a project settings object.
+It filters template mappings to match the project's existing experiment types,
+fields, and band names before saving an upgrade.
 
 #### `list_settings_templates(template_folder)`
 
@@ -127,16 +135,25 @@ can be selected.
 
 This function validates a chosen template and writes a project-local copy
 named `gel_settings.json`. It refuses to write through a symlink.
+It also records the source template so future upgrades use the same starting
+point.
 
 #### `save_settings(settings_path, settings)`
 
 This function validates and writes changed project settings. The editable
 dropdown and band-name controls use it after adding a new choice.
 
-#### `add_dropdown_option(settings, field_name, option)`
+#### `copy_experiment_setup(settings, source_type, new_type)`
+
+This helper copies the selected experiment's lane fields and band-name list
+when a new experiment type is added. An unmapped type receives the project-wide
+band-name list.
+
+#### `add_dropdown_option(settings, field_name, option, source_experiment_type)`
 
 This function appends a new choice to a configured dropdown or band-name list.
-It updates experiment type choices in both the field and the experiment list.
+When the choice is a new experiment type, it also saves a copy of the selected
+type's lane and band configuration.
 
 ### `gel_annotations.py`
 
@@ -376,8 +393,9 @@ It validates dropdowns, checkbox lists, and numeric values before saving.
 
 This function updates gel, lane, tag, and band values from the submitted form.
 It checks lane counts, label positions, band names, percentages, and lane
-numbers; hidden lane values remain intact when an experiment type changes the
-visible fields.
+numbers. If the chosen type has no non-empty band list, band names are checked
+against all project band names; hidden lane values remain intact when an
+experiment type changes the visible fields.
 
 #### `update_annotation_from_form(form, annotation, settings)`
 
@@ -467,6 +485,8 @@ adds `needs-review` to each changed gel.
 
 This route adds a dropdown or band-name option to the project's JSON settings.
 It checks the requested choice against the settings schema before writing it.
+For a new experiment type it also copies the currently selected type's lane
+and band configuration.
 
 #### `unrecognized_files()`
 
@@ -604,7 +624,9 @@ field in every lane.
 #### `startBandPlacement()` and `cancelBandPlacement()`
 
 These functions turn the explicit band-placement mode on and off. Escape and
-Cancel both leave the mode without adding a band.
+Cancel both leave the mode without adding a band. The Add band button stays
+available for unmapped or empty experiment types and uses all project band
+names as its fallback.
 
 #### `renderBands()` and `handlePicturePointerMove(event)`
 

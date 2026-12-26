@@ -266,10 +266,13 @@ def read_annotation_form(
     band_category = settings.get("band_names_by_experiment", {}).get(
         experiment_type
     )
-    allowed_band_names = (
-        settings["band_names"].get(band_category, [])
-        if band_category is not None
-        else None
+    experiment_band_names = settings["band_names"].get(band_category, [])
+    allowed_band_names = experiment_band_names or list(
+        dict.fromkeys(
+            name
+            for names in settings["band_names"].values()
+            for name in names
+        )
     )
     annotation["bands"] = parse_bands(
         form.get(
@@ -496,11 +499,28 @@ def create_app(main_folder: Path) -> Flask:
                 raise ValueError("Send a field and option as JSON.")
             field_name = payload.get("field", "")
             option = payload.get("option", "")
-            add_dropdown_option(settings, field_name, option)
+            source_experiment_type = payload.get(
+                "source_experiment_type", ""
+            )
+            add_dropdown_option(
+                settings,
+                field_name,
+                option,
+                source_experiment_type,
+            )
             save_settings(settings_path, settings)
         except (ValueError, FileNotFoundError) as error_message:
             abort(400, description=str(error_message))
-        return jsonify({"ok": True, "option": option.strip()})
+        return jsonify(
+            {
+                "ok": True,
+                "option": option.strip(),
+                "band_category": settings["band_names_by_experiment"].get(
+                    option.strip()
+                ),
+                "band_names": settings["band_names"],
+            }
+        )
 
     # Copy an annotated gel into the current form without saving its notes.
     @app.post("/gel/<path:gel_id>/copy")

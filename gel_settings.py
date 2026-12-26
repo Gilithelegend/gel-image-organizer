@@ -1,8 +1,11 @@
+from copy import deepcopy
 import json
 from pathlib import Path
 
 
 FIELD_TYPES = {"text", "textarea", "number", "select", "checkboxes"}
+TEMPLATE_DIRECTORY = Path(__file__).parent / "settings_templates"
+DEFAULT_TEMPLATE = "s1_minicircle.json"
 
 
 # Check that a settings file contains the structures used by the pages.
@@ -129,7 +132,80 @@ def load_settings(settings_path: Path) -> dict:
     if not settings_path.is_file():
         raise FileNotFoundError(f"Settings file not found: {settings_path}")
     with settings_path.open(encoding="utf-8") as settings_file:
-        return validate_settings(json.load(settings_file))
+        settings = json.load(settings_file)
+    upgraded = upgrade_project_settings(settings_path, settings)
+    settings = validate_settings(settings)
+    if upgraded:
+        save_settings(settings_path, settings)
+    return settings
+
+
+# Fill missing project keys from its source template or the S1 template.
+def upgrade_project_settings(settings_path: Path, settings: dict) -> bool:
+    if settings_path.name != "gel_settings.json" or not isinstance(settings, dict):
+        return False
+
+    template_name = settings.get("_template_source", DEFAULT_TEMPLATE)
+    if (
+        not isinstance(template_name, str)
+        or Path(template_name).name != template_name
+    ):
+        template_name = DEFAULT_TEMPLATE
+    template_path = TEMPLATE_DIRECTORY / template_name
+    if not template_path.is_file() or template_path.is_symlink():
+        template_path = TEMPLATE_DIRECTORY / DEFAULT_TEMPLATE
+        template_name = DEFAULT_TEMPLATE
+
+    template = load_settings(template_path)
+    missing_keys = [key for key in template if key not in settings]
+    if not missing_keys:
+        return False
+    for key in missing_keys:
+        settings[key] = deepcopy(template[key])
+
+    experiment_types = set(settings.get("experiment_types", []))
+    band_names = settings.get("band_names", {})
+    if "band_names_by_experiment" in missing_keys:
+        settings["band_names_by_experiment"] = {
+            experiment: category
+            for experiment, category in template[
+                "band_names_by_experiment"
+            ].items()
+            if experiment in experiment_types and category in band_names
+        }
+    if "band_name_aliases" in missing_keys:
+        configured_names = {
+            name for names in band_names.values() for name in names
+        }
+        settings["band_name_aliases"] = {
+            old_name: new_name
+            for old_name, new_name in template["band_name_aliases"].items()
+            if new_name in configured_names
+        }
+    if "gel_type_presets" in missing_keys:
+        gel_fields = {
+            field["name"] for field in settings.get("gel_fields", [])
+        }
+        gel_type_field = next(
+            (
+                field
+                for field in settings.get("gel_fields", [])
+                if field["name"] == "gel_type"
+            ),
+            {},
+        )
+        gel_types = set(gel_type_field.get("options", []))
+        settings["gel_type_presets"] = {
+            gel_type: {
+                name: value
+                for name, value in preset.items()
+                if name in gel_fields
+            }
+            for gel_type, preset in template["gel_type_presets"].items()
+            if gel_type in gel_types
+        }
+    settings["_template_source"] = template_name
+    return True
 
 
 # Return the available JSON templates without following symbolic links.
@@ -146,6 +222,7 @@ def list_settings_templates(template_folder: Path) -> list[Path]:
 # Copy a checked template into a project as its own settings file.
 def copy_settings_template(template_path: Path, settings_path: Path) -> None:
     settings = load_settings(template_path)
+    settings["_template_source"] = template_path.name
     if settings_path.is_symlink():
         raise ValueError("Refusing to write through a symlink as a settings file.")
     with settings_path.open("w", encoding="utf-8") as settings_file:
@@ -163,15 +240,61 @@ def save_settings(settings_path: Path, settings: dict) -> None:
         settings_file.write("\n")
 
 
+# Copy the lane and band setup from a prior experiment type.
+def copy_experiment_setup(
+    settings: dict, source_type: str, new_type: str
+) -> None:
+    lane_fields = settings["lane_fields_by_experiment"].get(
+        source_type, settings["default_lane_fields"]
+    )
+    settings["lane_fields_by_experiment"][new_type] = list(lane_fields)
+    band_names_by_experiment = settings["band_names_by_experiment"]
+    source_category = band_names_by_experiment.get(source_type)
+    if source_category and settings["band_names"].get(source_category):
+        band_names_by_experiment[new_type] = source_category
+        return
+
+    all_names = list(
+        dict.fromkeys(
+            name
+            for names in settings["band_names"].values()
+            for name in names
+        )
+    )
+    category_base = f"custom_{new_type}"
+    category = category_base
+    suffix = 2
+    while category in settings["band_names"]:
+        category = f"{category_base}_{suffix}"
+        suffix += 1
+    settings["band_names"][category] = all_names
+    band_names_by_experiment[new_type] = category
+
+
 # Add a new choice to a configured dropdown or one of the band-name lists.
-def add_dropdown_option(settings: dict, field_name: str, option: str) -> None:
+def add_dropdown_option(
+    settings: dict,
+    field_name: str,
+    option: str,
+    source_experiment_type: str = "",
+) -> None:
     if not isinstance(field_name, str) or not isinstance(option, str) or not option.strip():
         raise ValueError("Enter a non-empty option.")
+    if not isinstance(source_experiment_type, str):
+        raise ValueError("The previous experiment type must be text.")
     if field_name.startswith("band_names:"):
         category = field_name.split(":", 1)[1]
         options = settings["band_names"].get(category)
         if not isinstance(options, list):
-            raise ValueError("Band-name list not found.")
+            if category != "custom":
+                raise ValueError("Band-name list not found.")
+            options = settings["band_names"][category] = list(
+                dict.fromkeys(
+                    name
+                    for names in settings["band_names"].values()
+                    for name in names
+                )
+            )
         if option.strip() not in options:
             options.append(option.strip())
         return
@@ -181,9 +304,27 @@ def add_dropdown_option(settings: dict, field_name: str, option: str) -> None:
             if field["name"] == field_name and field["type"] == "select":
                 if option.strip() not in field["options"]:
                     field["options"].append(option.strip())
-                if field_name == "experiment_type" and option.strip() not in settings[
-                    "experiment_types"
-                ]:
-                    settings["experiment_types"].append(option.strip())
+                if field_name == "experiment_type":
+                    experiment_types = settings["experiment_types"]
+                    new_type = option.strip()
+                    if new_type not in experiment_types:
+                        previous_types = list(experiment_types)
+                        experiment_types.append(new_type)
+                        source_type = source_experiment_type
+                        if source_type in ("", "__other__"):
+                            source_type = ""
+                        elif source_type not in previous_types:
+                            source_type = (
+                                "other"
+                                if "other" in previous_types
+                                else (
+                                    previous_types[0]
+                                    if previous_types
+                                    else ""
+                                )
+                            )
+                        copy_experiment_setup(
+                            settings, source_type, new_type
+                        )
                 return
     raise ValueError(f"Dropdown field not found: {field_name}")
