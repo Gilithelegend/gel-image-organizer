@@ -59,7 +59,10 @@ gel-level fields describe experiment type, gel and run conditions, stain,
 lane count, loading dye, ladder, quality flags, post-run work, notebook page,
 conclusion, next step, and lane-label positions. A lane table provides a row
 for every lane and shows the fields selected by the experiment type, including
-sample identity, enzyme, dilution, time, replicate, and exclusion details.
+sample identity, enzyme, dilution, and time. The S1 minicircle template does
+not include Prep batch, S1 stock, Replicate, Exclude from analysis, or
+Exclusion reason; values saved in older notes remain loadable but are not
+included in CSV exports.
 Linked scans can point to other gels in the same project. Export all
 annotations from the list page to a CSV with one row per lane and the original
 filenames.

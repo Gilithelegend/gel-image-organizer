@@ -304,3 +304,26 @@ PHASE 3: bands (only after I write "next")
 NOT IN THIS PROJECT
 Band quantification, automatic lane or band detection, a database, user
 accounts, putting it online.
+
+## Follow-up: remove unused S1 lane fields
+
+Remove these lane fields from the S1 minicircle settings:
+- Prep batch (ligation date)
+- S1 stock (supplier, lot, units)
+- Replicate
+- Exclude from analysis
+- Exclusion reason
+
+Keep "Time (min)". Do not remove it.
+
+Remove the five fields in two places:
+1. settings_templates/s1_minicircle.json in the repo, including the
+   template mapping that says which lane fields each experiment type shows.
+2. The copy my project already uses:
+   /Users/gilithelegend/Desktop/Geli/S1_110bp_minicircle_gels/gel_settings.json
+   Change only that settings file there. Do not touch any image or notes file.
+
+Also:
+- The CSV export should no longer have columns for the removed fields.
+- Annotations I already saved must still load.
+Update the tests, README.md, EXPLAIN.md and PROMPTS.md, then commit and push.

@@ -107,6 +107,18 @@ def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
     image_path = project_folder / "LAB 2026-12-25 10h11m12s.jpg"
     write_test_jpeg(image_path)
     original_image_bytes = image_path.read_bytes()
+    notes_path = project_folder / "LAB 2026-12-25 10h11m12s.json"
+    old_lane = {
+        "prep_batch": "2026-11-18",
+        "s1_stock": "old stock",
+        "replicate": "A",
+        "exclude_from_analysis": "no",
+        "exclude_reason": "old reason",
+    }
+    notes_path.write_text(
+        json.dumps({"gel": {"lane_count": 10}, "lanes": [old_lane]}),
+        encoding="utf-8",
+    )
     app = create_app(tmp_path)
     app.config["TESTING"] = True
     client = app.test_client()
@@ -144,8 +156,6 @@ def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
         "lane_0_enzyme": "S1",
         "lane_0_s1_dilution": "1:10",
         "lane_0_time_min": "1",
-        "lane_0_replicate": "A",
-        "lane_0_exclude_from_analysis": "no",
     }
     response = client.post(gel_url, data=form_data)
 
@@ -155,7 +165,6 @@ def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
     invalid_response = client.post(gel_url, data=invalid_annotation)
     assert invalid_response.status_code == 400
     assert image_path.read_bytes() == original_image_bytes
-    notes_path = project_folder / "LAB 2026-12-25 10h11m12s.json"
     assert notes_path.is_file()
     saved_data = notes_path.read_text(encoding="utf-8")
     assert '"title": "LacI looping, buffer test 1"' in saved_data
@@ -163,6 +172,11 @@ def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
     assert '"minicircle": "HA_5"' in saved_data
     assert '"first_lane_position": 8.0' in saved_data
     assert '"last_lane_position": 92.0' in saved_data
+    saved_annotation = json.loads(saved_data)
+    assert all(
+        saved_annotation["lanes"][0][name] == old_lane[name]
+        for name in old_lane
+    )
     dropdown_response = client.post(
         "/project/Project/options",
         json={"field": "minicircle", "option": "HA_NEW"},
@@ -197,6 +211,12 @@ def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
     assert b"original_files" in export.data
     assert b"LAB 2026-12-25 10h11m12s.jpg" in export.data
     assert export.data.count(b"\r\n") == 11
+    csv_headers = export.data.decode("utf-8").splitlines()[0]
+    assert "lane_prep_batch" not in csv_headers
+    assert "lane_s1_stock" not in csv_headers
+    assert "lane_replicate" not in csv_headers
+    assert "lane_exclude_from_analysis" not in csv_headers
+    assert "lane_exclude_reason" not in csv_headers
 
     image_response = client.post(gel_url + "/annotated", data=form_data)
     assert image_response.status_code == 302

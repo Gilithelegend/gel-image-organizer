@@ -374,10 +374,10 @@ def create_app(main_folder: Path) -> Flask:
     @app.get("/export.csv")
     def export_annotations():
         try:
-            gels, _, _ = load_gels(app.config["MAIN_FOLDER"])
+            gels, _, settings_by_project = load_gels(app.config["MAIN_FOLDER"])
         except ValueError as error_message:
             abort(500, description=str(error_message))
-        headers, rows = make_export_rows(gels)
+        headers, rows = make_export_rows(gels, settings_by_project)
         output = io.StringIO(newline="")
         writer = csv.DictWriter(output, fieldnames=headers)
         writer.writeheader()

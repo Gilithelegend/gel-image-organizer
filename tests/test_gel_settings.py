@@ -58,6 +58,58 @@ def test_load_annotation_preserves_legacy_title(tmp_path):
     assert len(annotation["lanes"]) == 10
 
 
+# Keep old lane values in notes, but export only fields still configured.
+def test_removed_lane_fields_stay_loaded_but_are_not_exported(tmp_path):
+    removed_fields = {
+        "prep_batch",
+        "s1_stock",
+        "replicate",
+        "exclude_from_analysis",
+        "exclude_reason",
+    }
+    settings = load_settings(TEMPLATES / "s1_minicircle.json")
+    configured_fields = {field["name"] for field in settings["lane_fields"]}
+
+    assert removed_fields.isdisjoint(configured_fields)
+    assert "time_min" in configured_fields
+    for fields in [
+        settings["default_lane_fields"],
+        *settings["lane_fields_by_experiment"].values(),
+    ]:
+        assert removed_fields.isdisjoint(fields)
+
+    notes_path = tmp_path / "gel.json"
+    old_lane = {
+        "prep_batch": "2026-11-18",
+        "s1_stock": "old stock",
+        "replicate": "A",
+        "exclude_from_analysis": "no",
+        "exclude_reason": "old reason",
+        "time_min": "3",
+    }
+    notes_path.write_text(
+        json.dumps({"gel": {"lane_count": 10}, "lanes": [old_lane]}),
+        encoding="utf-8",
+    )
+    annotation = load_annotation(notes_path, settings)
+    gel = {
+        "date": "2026-11-19",
+        "time": "16h32m34s",
+        "channel": "Fluorescein",
+        "project": "Project",
+        "files": ["gel.jpg"],
+        "display_name": "2026-11-19_S1-time-course_1632",
+        "annotation": annotation,
+    }
+
+    headers, rows = make_export_rows([gel], {"Project": settings})
+
+    assert all(f"lane_{name}" not in headers for name in removed_fields)
+    assert "lane_time_min" in headers
+    assert rows[0]["lane_time_min"] == "3"
+    assert all(annotation["lanes"][0][name] == old_lane[name] for name in removed_fields)
+
+
 # Use scanner time until there is annotation, then compose the display name.
 def test_make_display_name_and_csv_rows():
     gel = {

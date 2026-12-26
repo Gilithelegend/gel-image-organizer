@@ -167,17 +167,34 @@ def values_match(first, second) -> bool:
         return first == second
 
 
-# Return one export row for each lane with its gel-level context repeated.
-def make_export_rows(gels: list[dict]) -> tuple[list[str], list[dict]]:
+# Return one export row per lane, using project settings to choose lane columns.
+def make_export_rows(
+    gels: list[dict], settings_by_project: dict[str, dict | None] | None = None
+) -> tuple[list[str], list[dict]]:
     gel_field_names = set()
     lane_field_names = set()
     legacy_field_names = set()
     for gel in gels:
         annotation = gel["annotation"]
         gel_field_names.update(annotation["gel"])
+        settings = (
+            settings_by_project.get(gel["project"])
+            if settings_by_project is not None
+            else None
+        )
+        configured_lane_fields = (
+            {field["name"] for field in settings["lane_fields"]}
+            if settings is not None
+            else None
+        )
         if annotation["lanes"]:
             for lane in annotation["lanes"]:
-                lane_field_names.update(lane)
+                lane_field_names.update(
+                    name
+                    for name in lane
+                    if configured_lane_fields is None
+                    or name in configured_lane_fields
+                )
         legacy_field_names.update(
             key for key in annotation if key not in {"gel", "lanes", "linked_scans"}
         )
@@ -195,6 +212,16 @@ def make_export_rows(gels: list[dict]) -> tuple[list[str], list[dict]]:
     rows = []
     for gel in gels:
         annotation = gel["annotation"]
+        settings = (
+            settings_by_project.get(gel["project"])
+            if settings_by_project is not None
+            else None
+        )
+        configured_lane_fields = (
+            {field["name"] for field in settings["lane_fields"]}
+            if settings is not None
+            else None
+        )
         lanes = annotation["lanes"] or [{}]
         for lane_number, lane in enumerate(lanes, start=1):
             row = {
@@ -222,6 +249,13 @@ def make_export_rows(gels: list[dict]) -> tuple[list[str], list[dict]]:
                     if name not in {"gel", "lanes", "linked_scans"}
                 }
             )
-            row.update({f"lane_{name}": value for name, value in lane.items()})
+            row.update(
+                {
+                    f"lane_{name}": value
+                    for name, value in lane.items()
+                    if configured_lane_fields is None
+                    or name in configured_lane_fields
+                }
+            )
             rows.append(row)
     return headers, rows

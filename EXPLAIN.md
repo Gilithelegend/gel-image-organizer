@@ -155,8 +155,10 @@ search text. The list page uses it for names, minicircles, and notes.
 #### `make_export_rows(gels)`
 
 This function repeats gel-level information and original filenames into one
-CSV row per lane. The export can therefore be read without looking up data in
-the app.
+CSV row per lane. For projects with settings, it includes only lane fields
+still configured there; older saved lane values remain in the notes JSON but
+do not create removed CSV columns. Projects without settings keep exporting
+their saved lane keys.
 
 ### `gel_image.py`
 
