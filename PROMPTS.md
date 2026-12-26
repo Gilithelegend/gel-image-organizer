@@ -583,3 +583,20 @@ Four small changes:
    "No JPEG or TIF found. Export one from the imager software."
 
 Update the tests, README.md, EXPLAIN.md and PROMPTS.md, then commit and push.
+
+## Follow-up request: use Name as the display name
+
+Change how the display name works.
+
+1. On the gel page, rename the "Details" box to "Name" and put it at the
+   very top of part 1.
+2. If "Name" is filled in, the display name is exactly that text, with
+   nothing added before or after it.
+3. If "Name" is empty, keep the automatic name as it is now
+   (date_experiment-type_time), so every gel still has something to show.
+4. Names I already typed in Details must appear in the new Name box.
+5. The date, time, experiment type and original file name stay visible in
+   their own columns on the list page, and on the gel page under the name.
+6. Use the same name on the annotated image and in the CSV export.
+
+Update the tests, README.md, EXPLAIN.md and PROMPTS.md, then commit and push.

@@ -86,12 +86,15 @@ def test_legacy_notes_remain_visible(tmp_path):
 
     assert response.status_code == 200
     assert b'value="Old gel title"' in response.data
+    assert b"<h1>Old gel title</h1>" in response.data
+    assert b">Name</label>" in response.data
+    assert b">Details</label>" not in response.data
     assert b"Old note remains visible" in response.data
     assert b"old data ignored" not in response.data
     assert b"Linked scans" not in response.data
 
 
-# Show gels with the newest first and scanner time until annotation exists.
+# Show gels newest first with automatic names and separate scan metadata.
 def test_gel_list_shows_gels_and_default_sort():
     response = make_test_client().get("/")
     page = response.get_data(as_text=True)
@@ -109,12 +112,15 @@ def test_gel_list_shows_gels_and_default_sort():
         page.index("<th>Original file</th>")
         < page.index("<th>Project</th>")
     )
+    assert page.index("<th>Date</th>") < page.index("<th>Time</th>")
+    assert page.index("<th>Time</th>") < page.index("<th>Channel</th>")
     assert page.index('id="minicircle"') < page.index('id="label"')
     normalized_page = " ".join(page.split())
     assert (
         '<a href="/gel/Project%20B/LAB%202026-12-24%2009h10m11s"> '
-        "09h10m11s </a>"
+        "2026-12-24_0910 </a>"
     ) in normalized_page
+    assert "<td>09h10m11s</td>" in normalized_page
     assert "<td>Project B</td>" in normalized_page
 
 
@@ -242,8 +248,8 @@ def test_hidden_gels_are_excluded_and_can_be_shown(tmp_path):
 
     assert hide_response.status_code == 302
     assert hidden_notes == {**original_notes, "hidden": True}
-    assert "Hidden-target" not in default_list
-    assert "Hidden-target" not in hidden_search
+    assert "Hidden target" not in default_list
+    assert "Hidden target" not in hidden_search
     assert '<option value="secret"' not in hidden_search
     assert "fluorescein-labeled" not in hidden_label_filter
     assert visible_filename in unlabeled_filter
@@ -252,14 +258,14 @@ def test_hidden_gels_are_excluded_and_can_be_shown(tmp_path):
     assert b"lane_minicircle_label" in export.data
 
     visible_hidden_list = client.get("/?show_hidden=yes").get_data(as_text=True)
-    assert "Hidden-target" in visible_hidden_list
+    assert "Hidden target" in visible_hidden_list
     assert 'class="hidden-gel"' in visible_hidden_list
     assert "<strong class=\"hidden-mark\">hidden</strong>" in visible_hidden_list
     assert "Unhide selected gels" in visible_hidden_list
     filtered_hidden_list = client.get(
         "/?show_hidden=yes&label=fluorescein-labeled"
     ).get_data(as_text=True)
-    assert "Hidden-target" in filtered_hidden_list
+    assert "Hidden target" in filtered_hidden_list
 
     unhide_response = client.post(
         "/gels/unhide",
@@ -545,6 +551,9 @@ def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
     assert b"Add new option..." in response.data
     assert b'class="add-option"' not in response.data
     assert b"Original file: LAB 2026-12-25 10h11m12s.jpg" in response.data
+    assert b"Experiment type: \xe2\x80\x94" in response.data
+    assert b">Name</label>" in response.data
+    assert b">Details</label>" not in response.data
     assert (
         response.data.index(b'id="fill-series"')
         < response.data.index(b"Select lane rows using the first column")
@@ -610,12 +619,13 @@ def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
     assert "HA_NEW" in settings_data
     assert "new experimental band" in settings_data
     saved_page = client.get(response.headers["Location"])
+    assert b"Experiment type: S1 time course" in saved_page.data
     assert b'value="LacI looping, buffer test 1"' in saved_page.data
     list_page = client.get("/")
     normalized_list_page = b" ".join(list_page.data.split())
     assert (
         b'<a href="/gel/Project/LAB%202026-12-25%2010h11m12s"> '
-        b"2026-12-25_S1-time-course_LacI-looping,-buffer-test-1_1011 </a>"
+        b"LacI looping, buffer test 1 </a>"
     ) in normalized_list_page
     assert client.get("/?search=HA_5").status_code == 200
     assert client.get("/?experiment_type=S1%20time%20course").status_code == 200
@@ -626,6 +636,7 @@ def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
     assert b"tags" in export.data
     assert b"linked_scans" not in export.data
     assert b"LAB 2026-12-25 10h11m12s.jpg" in export.data
+    assert b"LacI looping, buffer test 1" in export.data
     assert export.data.count(b"\r\n") == 11
     csv_headers = export.data.decode("utf-8").splitlines()[0]
     assert "lane_prep_batch" not in csv_headers
@@ -648,6 +659,7 @@ def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
     ).status_code == 200
     generated_export = client.get("/export.csv")
     assert b"annotated.png" not in generated_export.data
+    assert b"LacI looping, buffer test 1" in generated_export.data
 
     uploaded_image = BytesIO()
     Image.new("RGB", (30, 20), "red").save(uploaded_image, format="PNG")

@@ -229,7 +229,7 @@ def save_annotation(notes_path: Path, annotation: dict) -> None:
         notes_file.write("\n")
 
 
-# Make the requested date, experiment, details, and time display name.
+# Return the entered Name unchanged, or compose the automatic scan name.
 def make_display_name(
     gel: dict, annotation: dict, settings: dict | None = None
 ) -> tuple[str, bool]:
@@ -295,16 +295,15 @@ def make_display_name(
             for name, value in lane.items()
         )
     )
-    if not annotated:
-        return gel["time"], False
 
     parts = [gel["date"]]
     if experiment_type:
         parts.append(re.sub(r"[\s_]+", "-", experiment_type.strip()))
-    if details:
-        parts.append(re.sub(r"\s+", "-", details.strip()))
     parts.append(gel["time"][:2] + gel["time"][3:5])
-    return "_".join(parts), True
+    automatic_name = "_".join(parts)
+    if details:
+        return details, annotated
+    return automatic_name, annotated
 
 
 # Return searchable text from the display name and saved annotation content.

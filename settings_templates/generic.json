@@ -8,7 +8,7 @@
   },
   "field_defaults": {"gel": {}, "lane": {}},
   "gel_fields": [
-    {"name": "details", "label": "Details", "type": "text"},
+    {"name": "details", "label": "Name", "type": "text"},
     {"name": "experiment_type", "label": "Experiment type", "type": "select", "options": ["other"]},
     {"name": "gel_type", "label": "Gel type", "type": "select", "options": ["denaturing", "native"]},
     {"name": "acrylamide_percent", "label": "Acrylamide %", "type": "number"},

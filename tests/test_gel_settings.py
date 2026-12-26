@@ -50,7 +50,7 @@ def test_copy_project_settings_template(tmp_path):
         {"date": "2026-11-19", "time": "16h32m34s"},
         empty_annotation,
         settings,
-    ) == ("16h32m34s", False)
+    ) == ("2026-11-19_1632", False)
 
 
 # Keep old settings compatible and reject gel presets for unknown fields.
@@ -111,7 +111,7 @@ def test_load_annotation_preserves_legacy_title(tmp_path):
     assert annotation["bands"] == []
     assert make_display_name(
         {"date": "2026-11-19", "time": "16h32m34s"}, annotation, settings
-    ) == ("2026-11-19_LacI-looping_1632", True)
+    ) == ("LacI looping", True)
     assert len(annotation["lanes"]) == 10
 
 
@@ -239,7 +239,7 @@ def test_removed_lane_fields_stay_loaded_but_are_not_exported(tmp_path):
     assert all(annotation["lanes"][0][name] == old_lane[name] for name in removed_fields)
 
 
-# Use scanner time until there is annotation, then compose the display name.
+# Prefer a saved Name exactly, or build the automatic date/experiment/time name.
 def test_make_display_name_and_csv_rows():
     gel = {
         "date": "2026-11-19",
@@ -264,10 +264,15 @@ def test_make_display_name_and_csv_rows():
     headers, rows = make_export_rows([gel])
 
     assert annotated is True
-    assert name == "2026-11-19_S1-time-course_pooled_nick-control_1632"
+    assert name == "pooled_nick-control"
     assert len(rows) == 1
     assert rows[0]["original_files"] == "gel.jpg; gel.tif"
+    assert rows[0]["display_name"] == "pooled_nick-control"
     assert "lane_minicircle" in headers
+
+    gel["annotation"]["gel"]["details"] = ""
+    automatic_name, _ = make_display_name(gel, gel["annotation"])
+    assert automatic_name == "2026-11-19_S1-time-course_1632"
 
 
 # Store new dropdown and band names in the JSON settings file.

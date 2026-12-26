@@ -65,19 +65,22 @@ unrecognized-files page. Notes JSON files are not listed as unrecognized.
 
 ## What the app shows
 
-The main page shows preview, display name, original file, project, date,
+The main page shows preview, display name, original file, project, date, time,
 channel, experiment type, tags, and annotation status. The display name links
-to the gel page; before a gel is annotated, its scanner time is the link text.
-The project is plain text. Search display names, minicircle names, saved notes,
-and tags. Filter by project, date, experiment type, minicircle, label, and tag.
+to the gel page. A saved Name is shown exactly as entered; if Name is empty,
+the automatic date/experiment/time name is shown instead. The project is
+plain text. Search display names, minicircle names, saved notes, and tags.
+Filter by project, date, experiment type, minicircle, label, and tag.
 Click a tag to show gels with that tag. By default, hidden gels are excluded
 from the list, filter choices, search results, and CSV export. Check "Show
 hidden gels" to include them in the list and filtering, displayed in grey with
 a hidden mark; CSV export still omits them.
 
-Open a gel to see its original filename under the display name, plus scan
-date, time, and imaging channel from its filename. The gel-level fields
-describe experiment type, gel and run conditions, stain,
+Open a gel to see the date, time, experiment type, imaging channel, and
+original filename under the display name. The first field in Part 1 is Name.
+It is saved in the existing `details` field so previously entered Details and
+legacy titles still appear there. The gel-level fields describe experiment
+type, gel and run conditions, stain,
 lane count, loading dye, ladder, quality flags, post-run work, notebook page,
 conclusion, next step, and lane-label positions. A lane table provides a row
 for every lane and shows the fields selected by the experiment type, including
@@ -164,8 +167,8 @@ Notes remain in one JSON file per gel in its project folder, for example:
 Project A/AFEK 2026-12-23 15h29m01s.json
 ```
 
-Existing notes JSON files are still loaded. An older title is carried into the
-Details part of the display name when the gel is opened with project settings.
+Existing notes JSON files are still loaded. An older title or a value already
+saved in Details is shown in the Name box and as the exact display name.
 
 ## Safety and scope
 

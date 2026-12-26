@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>{{ gel.display_name }} - {{ gel.project }}</title>
+    <title>{{ gel.display_name }}</title>
     <style>
         body { font-family: sans-serif; margin: 2rem; }
         main { display: grid; gap: 1.5rem; }
@@ -33,6 +33,9 @@
 <body data-project="{{ gel.project }}">
     <p><a href="{{ url_for('gel_list') }}">Back to gels</a></p>
     <h1>{{ gel.display_name }}</h1>
+    <p>Date: {{ gel.date }} · Time: {{ gel.time }} ·
+       Experiment type: {{ gel.experiment_type or "—" }} ·
+       Imaging channel: {{ gel.channel or "none" }}</p>
     <p>Original file: {{ gel.original_filename }}</p>
     {% if gel.hidden %}<p><strong>hidden</strong></p>{% endif %}
     <form method="post"
@@ -64,10 +67,16 @@
         <main>
             <section class="part">
                 <h2>1. Gel</h2>
-                <p>Scan date: {{ gel.date }} · Scan time: {{ gel.time }} ·
-                   Imaging channel: {{ gel.channel or "none" }}</p>
                 {% for field in gel_fields %}
-                    {% if field.name not in ["first_lane_position", "last_lane_position"] %}
+                    {% if field.name == "details" %}
+                        <div class="gel-field">
+                            <label for="gel_{{ field.name }}">Name</label>
+                            {{ fields.field_control(field, annotation.gel.get(field.name, ""), "gel_" ~ field.name) }}
+                        </div>
+                    {% endif %}
+                {% endfor %}
+                {% for field in gel_fields %}
+                    {% if field.name not in ["details", "first_lane_position", "last_lane_position"] %}
                         <div class="gel-field">
                             <label for="gel_{{ field.name }}">{{ field.label }}</label>
                             {{ fields.field_control(field, annotation.gel.get(field.name, ""), "gel_" ~ field.name) }}

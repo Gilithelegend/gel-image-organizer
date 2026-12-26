@@ -24,7 +24,7 @@
     "native": {}
   },
   "gel_fields": [
-    {"name": "details", "label": "Details", "type": "text"},
+    {"name": "details", "label": "Name", "type": "text"},
     {"name": "experiment_type", "label": "Experiment type", "type": "select", "options": ["S1 titration", "S1 time course", "S1 single time point", "nick control", "gel purification", "library PCR check", "other"]},
     {"name": "gel_type", "label": "Gel type", "type": "select", "options": ["denaturing", "native"]},
     {"name": "acrylamide_percent", "label": "Acrylamide %", "type": "number"},

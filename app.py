@@ -755,6 +755,7 @@ def create_app(main_folder: Path) -> Flask:
                 display_name=display_name,
                 annotated=annotated,
                 hidden=annotation.get("hidden") is True,
+                experiment_type=annotation["gel"].get("experiment_type", ""),
             )
         except ValueError as error_message:
             abort(

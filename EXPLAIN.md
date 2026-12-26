@@ -2,7 +2,8 @@
 
 This guide describes every project file and function in plain language.
 The app now uses structured gel and lane annotations driven by project JSON
-settings. The original title is kept as the Details part of the display name.
+settings. The existing `details` value is shown in the Name box and, when
+filled, becomes the exact display name.
 
 ## Project and setup files
 
@@ -181,9 +182,9 @@ path. It refuses non-JSON paths and symlinked files.
 
 #### `make_display_name(gel, annotation, settings=None)`
 
-This function combines the scan date, experiment type, Details, and compact
-scan time for an annotated gel. Until annotation exists, it returns scanner
-time and marks the record unannotated.
+This function returns a saved Name exactly, or combines scan date, experiment
+type, and compact scan time when Name is empty. It returns an automatic name
+even for unannotated gels and separately reports annotation status.
 
 #### `values_match(first, second)`
 
@@ -395,7 +396,7 @@ This function reads the main gel folder path from the command line and starts Fl
 ### `templates/index.html`
 
 This template displays preview, display name, original filename, project,
-date, channel, experiment type, tags, and annotation status. It also provides search,
+date, time, channel, experiment type, tags, and annotation status. It also provides search,
 filters, multi-gel tag checkboxes, project setup links, and the CSV export
 action. It can show hidden gels in grey and provides bulk hide and unhide
 buttons.
@@ -403,6 +404,7 @@ buttons.
 ### `templates/gel.html`
 
 This template shows the original filename under the display name, plus the
+date, time, experiment type, and channel under the display name. It shows the
 original preview and files beside the structured annotation form and any
 existing annotated copy. It renders configured gel fields, project tag
 buttons, visibility controls, and one settings-driven row per lane. Its three
