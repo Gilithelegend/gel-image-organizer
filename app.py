@@ -23,6 +23,7 @@ from gel_annotations import (
     load_annotation,
     make_display_name,
     make_export_rows,
+    parse_bands,
     parse_tags,
     resize_lanes,
     save_annotation,
@@ -130,6 +131,9 @@ def gel_page_values(gel: dict, settings: dict) -> dict:
         for name in lane_field_names
         if name in fields_by_name
     ]
+    band_category = settings.get("band_names_by_experiment", {}).get(
+        experiment_type, ""
+    )
     project_gels = [
         item
         for item in scan_gel_folder(gel["project_path"].parent)[0]
@@ -151,6 +155,11 @@ def gel_page_values(gel: dict, settings: dict) -> dict:
         "other_gels": other_gels,
         "project_tags": sorted(project_tags),
         "gel_type_presets": settings.get("gel_type_presets", {}),
+        "band_category": band_category,
+        "band_names": settings.get("band_names", {}).get(band_category, []),
+        "band_names_by_experiment": settings.get(
+            "band_names_by_experiment", {}
+        ),
         "settings": settings,
     }
 
@@ -211,6 +220,22 @@ def read_annotation_form(
         raise ValueError("The first lane position must be before the last.")
 
     experiment_type = gel_values.get("experiment_type", "")
+    band_category = settings.get("band_names_by_experiment", {}).get(
+        experiment_type
+    )
+    allowed_band_names = (
+        settings["band_names"].get(band_category, [])
+        if band_category is not None
+        else None
+    )
+    annotation["bands"] = parse_bands(
+        form.get(
+            "bands",
+            json.dumps(annotation.get("bands", []), ensure_ascii=False),
+        ),
+        lane_count,
+        allowed_band_names,
+    )
     visible_names = settings["lane_fields_by_experiment"].get(
         experiment_type, settings.get("default_lane_fields", [])
     )

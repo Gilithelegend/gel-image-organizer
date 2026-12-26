@@ -23,11 +23,21 @@ def validate_settings(settings: object) -> dict:
         raise ValueError("Field defaults must be an object.")
     if not isinstance(settings.get("band_names"), dict):
         raise ValueError("Settings must include band-name lists.")
+    band_names_by_experiment = settings.get("band_names_by_experiment", {})
+    if not isinstance(band_names_by_experiment, dict):
+        raise ValueError("Band-name templates must be an object.")
     gel_type_presets = settings.get("gel_type_presets", {})
     if not isinstance(gel_type_presets, dict):
         raise ValueError("Gel-type presets must be an object.")
     if not all(isinstance(item, str) for item in settings["experiment_types"]):
         raise ValueError("Experiment types must be text choices.")
+    if any(
+        experiment not in settings["experiment_types"]
+        or not isinstance(category, str)
+        or category not in settings["band_names"]
+        for experiment, category in band_names_by_experiment.items()
+    ):
+        raise ValueError("Band-name templates must use configured experiments and lists.")
     if not all(
         isinstance(options, list)
         and all(isinstance(item, str) for item in options)
@@ -99,6 +109,7 @@ def validate_settings(settings: object) -> dict:
     ):
         raise ValueError("A lane template names a field that is not configured.")
     settings["gel_type_presets"] = gel_type_presets
+    settings["band_names_by_experiment"] = band_names_by_experiment
     return settings
 
 

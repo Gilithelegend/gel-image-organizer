@@ -62,3 +62,33 @@ def test_make_fluorescein_lane_label():
         },
         1,
     ) == "HA_5 (F) S1"
+
+
+# Draw a band tick in the right margin without drawing across the gel.
+def test_annotated_image_draws_band_tick_in_right_margin(tmp_path):
+    cache_folder = tmp_path / ".gel-image-organizer-preview-cache"
+    cache_folder.mkdir()
+    source_path = cache_folder / "scan.preview.jpg"
+    Image.new("RGB", (80, 60), "navy").save(source_path, format="JPEG")
+    output_path = tmp_path / "gel.annotated.png"
+
+    create_annotated_image(
+        source_path,
+        output_path,
+        {
+            "gel": {"first_lane_position": 8, "last_lane_position": 92},
+            "lanes": [],
+            "bands": [{"name": "stuck in well", "position": 50, "lanes": [1]}],
+        },
+        "Gel display name",
+        "scan.jpg",
+    )
+
+    with Image.open(output_path) as annotated:
+        strip_height = annotated.height - 60
+        band_y = strip_height + 30
+        assert annotated.width > 80
+        assert annotated.getpixel((86, band_y)) == (0, 0, 0)
+        gel_pixel = annotated.getpixel((40, band_y))
+        assert gel_pixel[2] > 100 and gel_pixel[0] < 20
+        assert annotated.getpixel((annotated.width - 1, band_y)) == (255, 255, 255)

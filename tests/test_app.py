@@ -1,4 +1,5 @@
 from io import BytesIO
+import csv
 import json
 from pathlib import Path
 import re
@@ -26,7 +27,7 @@ def write_test_jpeg(image_path):
 
 # Build a valid annotation form with chosen gel and first-lane values.
 def make_annotation_form(settings, details, running_buffer, minicircle):
-    form = {}
+    form = {"bands": "[]"}
     gel_values = {
         "details": details,
         "experiment_type": "S1 time course",
@@ -323,6 +324,9 @@ def test_copy_annotation_stays_unsaved_until_save(tmp_path):
                 },
                 "lanes": [{"minicircle": "HA_6"}],
                 "tags": ["source-tag"],
+                "bands": [
+                    {"name": "stuck in well", "position": 25, "lanes": [1]}
+                ],
             }
         ),
         encoding="utf-8",
@@ -351,17 +355,24 @@ def test_copy_annotation_stays_unsaved_until_save(tmp_path):
     assert b'value="Copied details"' in copied_page.data
     assert b'value="source-tag"' in copied_page.data
     assert b"HA_6" in copied_page.data
+    assert b'"name": "stuck in well"' in copied_page.data
     assert not target_notes.exists()
     settings = load_settings(project_folder / "gel_settings.json")
     form = make_annotation_form(settings, "Copied details", "TBE", "HA_6")
     form["copy_from"] = source_id
     form["tags"] = "source-tag"
+    form["bands"] = json.dumps(
+        [{"name": "stuck in well", "position": 25, "lanes": [1]}]
+    )
     saved_response = client.post(response.headers["Location"], data=form)
     saved_copy = json.loads(target_notes.read_text(encoding="utf-8"))
     assert saved_response.status_code == 302
     assert saved_copy["gel"]["details"] == "Copied details"
     assert saved_copy["lanes"][0]["minicircle"] == "HA_6"
     assert saved_copy["tags"] == ["source-tag"]
+    assert saved_copy["bands"] == [
+        {"name": "stuck in well", "position": 25.0, "lanes": [1]}
+    ]
 
 
 # Save field defaults to settings and prefill a new gel without saving its notes.
@@ -629,7 +640,7 @@ def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
     assert annotated_path.is_file()
     assert image_path.read_bytes() == original_image_bytes
     with Image.open(annotated_path) as annotated_image:
-        assert annotated_image.size[0] == 200
+        assert annotated_image.size[0] > 200
         assert annotated_image.size[1] > 100
         assert annotated_image.getpixel((0, 0)) == (255, 255, 255)
     assert client.get(
@@ -649,3 +660,80 @@ def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
     with Image.open(annotated_path) as uploaded_copy:
         assert uploaded_copy.size == (30, 20)
     assert image_path.read_bytes() == original_image_bytes
+
+
+# Save band names and lane selections and draw only in the image's right margin.
+def test_band_marks_save_export_and_render_in_margin(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    image_path = project_folder / "LAB 2026-12-25 10h11m12s.jpg"
+    write_test_jpeg(image_path)
+    original_image = image_path.read_bytes()
+    app = create_app(tmp_path)
+    app.config["TESTING"] = True
+    client = app.test_client()
+    client.post(
+        "/project/Project/settings", data={"template": "s1_minicircle.json"}
+    )
+    gel_url = "/gel/Project/LAB%202026-12-25%2010h11m12s"
+    page = client.get(gel_url)
+    assert b"Tick all" in page.data
+    assert b"Untick all" in page.data
+    assert b"Add new option..." in page.data
+    assert b'"S1 time course": "denaturing_s1"' in page.data
+
+    bands = [
+        {"name": "DS MC (closed circle)", "position": 50, "lanes": [1, 3]},
+        {"name": "smear", "position": 70, "lanes": [2]},
+    ]
+    settings = load_settings(project_folder / "gel_settings.json")
+    form = make_annotation_form(settings, "Band test", "TBE", "HA_5")
+    form["bands"] = json.dumps(bands)
+    response = client.post(gel_url, data=form)
+    saved = json.loads(
+        (project_folder / "LAB 2026-12-25 10h11m12s.json").read_text(
+            encoding="utf-8"
+        )
+    )
+
+    assert response.status_code == 302
+    assert saved["bands"] == [
+        {"name": "DS MC (closed circle)", "position": 50.0, "lanes": [1, 3]},
+        {"name": "smear", "position": 70.0, "lanes": [2]},
+    ]
+    saved_page = client.get(response.headers["Location"])
+    assert b'data-field-name="band_names:denaturing_s1"' in saved_page.data
+    assert b"DS MC (closed circle)" in saved_page.data
+    exported = client.get("/export.csv")
+    rows = list(
+        csv.DictReader(
+            exported.data.decode("utf-8-sig").splitlines()
+        )
+    )
+    assert rows[0]["bands"] == "DS MC (closed circle)"
+    assert rows[1]["bands"] == "smear"
+    assert rows[2]["bands"] == "DS MC (closed circle)"
+    assert rows[3]["bands"] == ""
+
+    image_response = client.post(gel_url + "/annotated", data=form)
+    annotated_path = project_folder / "LAB 2026-12-25 10h11m12s.annotated.png"
+    assert image_response.status_code == 302
+    with Image.open(annotated_path) as annotated:
+        strip_height = annotated.height - 100
+        band_y = strip_height + 50
+        assert annotated.width > 200
+        assert annotated.getpixel((206, band_y)) == (0, 0, 0)
+        gel_pixel = annotated.getpixel((100, band_y))
+        assert gel_pixel[2] > 100 and gel_pixel[0] < 20
+    assert image_path.read_bytes() == original_image
+
+    invalid_bands = [
+        [{"name": "unknown", "position": 50, "lanes": [1]}],
+        [{"name": "smear", "position": 101, "lanes": [1]}],
+        [{"name": "smear", "position": 50, "lanes": [11]}],
+    ]
+    for band_data in invalid_bands:
+        invalid_form = dict(form, bands=json.dumps(band_data))
+        invalid_response = client.post(gel_url, data=invalid_form)
+        assert invalid_response.status_code == 400
+    assert image_path.read_bytes() == original_image

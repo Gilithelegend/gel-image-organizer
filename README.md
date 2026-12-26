@@ -95,7 +95,8 @@ the gel's notes JSON; unhiding removes that mark without changing the other
 notes.
 
 Export all annotations from the list page to a CSV with one row per lane, the
-original filenames, tags, and the configured lane fields for each experiment.
+original filenames, tags, band names assigned to that lane, and the configured
+lane fields for each experiment.
 This includes the Minicircle label column, which is blank when an older note
 does not have a saved label. Older notes that contain linked scans still load,
 but the linked-scan data is ignored.
@@ -122,9 +123,13 @@ The "Make annotated image" button uses Pillow to create a new PNG beside the
 gel files. It adds a white strip above a copy of the preview, places rotated
 lane labels using the first/last lane percentages, and writes the display name
 and original filename in small text at the bottom. The original JPEG or TIF
-is only read and is never modified. You can upload your own PNG or JPG to
-replace that app-owned `<gel name>.annotated.png` copy. The list scanner
-recognizes the generated copy as belonging to its gel.
+is only read and is never modified. Click the original gel image to mark
+bands, choose a configured name and lanes, then save the annotation. All lanes
+start ticked; the editor also has tick-all, untick-all, move-line, and remove
+controls. The generated copy shows band ticks and names in a white margin to
+the right of the gel; it does not draw a line over the source image. You can upload your
+own PNG or JPG to replace that app-owned `<gel name>.annotated.png` copy. The
+list scanner recognizes the generated copy as belonging to its gel.
 
 ## Project settings
 
@@ -138,8 +143,9 @@ Settings are ordinary JSON. The `gel_fields` and `lane_fields` lists describe
 the form fields; a field's `type` controls whether it is text, a number,
 dropdown, checkbox list, or text area. Add or edit an item in an `options`
 array to change a dropdown choice. `lane_fields_by_experiment` lists the lane
-field names shown for each experiment type. The `band_names` section is
-reserved for the later band-annotation phase. `field_defaults` has `gel` and
+field names shown for each experiment type. `band_names` holds the available
+band names, and `band_names_by_experiment` connects each experiment type to
+one of those lists. `field_defaults` has `gel` and
 `lane` objects whose keys are field names; project defaults are applied to
 gels that do not yet have an annotation. The button on a gel page saves its
 gel values and first-lane values there. Each field dropdown has "Other..." and
@@ -164,12 +170,12 @@ Details part of the display name when the gel is opened with project settings.
 ## Safety and scope
 
 The app only creates or updates its per-gel JSON notes, per-project JSON
-settings, and its own `.annotated.png` copies; CSV export is sent as a
-download. It never renames, moves, edits, or deletes original image files, and
-it does not follow symlinked project folders or image files. The app runs
-locally and does not upload lab data. Interactive band placement,
-quantification, automatic band detection, user accounts, a database, and
-online hosting are not included.
+settings, cached TIFF preview copies, and its own `.annotated.png` copies; CSV
+export is sent as a download. It never renames, moves, edits, or deletes
+original image files, and it does not follow symlinked project folders or
+image files. The app runs
+locally and does not upload lab data. Band quantification, automatic band
+detection, user accounts, a database, and online hosting are not included.
 
 The `sample_data/` folder contains tiny fake text placeholders with realistic
 filenames for tests and a quick demo; they are not real or viewable gel images.

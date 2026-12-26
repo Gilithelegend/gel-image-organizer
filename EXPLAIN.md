@@ -89,7 +89,8 @@ This function checks that a settings object has the lists and field definitions
 the forms need, including gel and lane field defaults. It removes the retired
 linked-scan setting when loading an older project file and raises a clear error
 for malformed configuration. Gel-type presets are optional for older settings;
-when present, their gel types and field names must exist in the settings.
+when present, their gel types and field names must exist in the settings. It
+also checks that experiment-to-band-list mappings point at configured names.
 
 #### `load_settings(settings_path)`
 
@@ -133,6 +134,16 @@ defaults. It applies the project's gel defaults when a gel has no annotation.
 This function returns exactly the requested number of lane dictionaries,
 keeping existing lane data where possible. It supports switching between the
 configured lane counts.
+
+#### `normalize_bands(bands, lane_count, allowed_names=None)`
+
+This function checks each saved band name, percentage position, and lane
+number. When an experiment has a configured band list, names must come from it.
+
+#### `parse_bands(value, lane_count, allowed_names=None)`
+
+This function reads the hidden JSON value from the gel form and validates it
+with `normalize_bands`. Old notes without a bands field load as an empty list.
 
 #### `load_annotation(notes_path, settings)`
 
@@ -188,7 +199,8 @@ search text. The list page uses it for names, minicircles, and notes.
 #### `make_export_rows(gels, settings_by_project)`
 
 This function repeats gel-level information and original filenames into one
-CSV row per lane and includes a tags column. For configured projects, it adds
+CSV row per lane and includes tags and the band names assigned to that lane.
+For configured projects, it adds
 the lane fields shown for each experiment to the CSV headers, including blank
 fields from older notes. Removed fields do not create columns.
 
@@ -214,7 +226,8 @@ minicircle name. Other lane roles use their role name.
 
 This function puts rotated lane labels in a white strip above a copy of the
 source preview. At the bottom it writes the display name and original filename.
-It uses saved lane percentages and writes only the separate `.annotated.png`.
+It draws band ticks and names in the white margin to the right of the gel,
+never across the source image, and writes only the separate `.annotated.png`.
 
 #### `save_uploaded_annotated_image(upload, output_path)`
 
@@ -253,7 +266,8 @@ per request, even when that project has several gels.
 This function picks the lane fields for the gel's experiment type and finds
 project tags and other annotated gels. The gel page uses them for tag buttons
 and the copy-from-gel dropdown. It also passes gel-type presets to the page so
-the browser can fill blank fields when a gel type is selected.
+the browser can fill blank fields when a gel type is selected, and passes the
+experiment's settings-based band-name choices.
 
 #### `read_field_value(field, form, field_name)`
 
@@ -262,9 +276,10 @@ It validates dropdowns, checkbox lists, and numeric values before saving.
 
 #### `read_annotation_form(form, annotation, settings)`
 
-This function updates gel, lane, and tag values from the submitted form. It
-checks lane counts and label positions; hidden lane values remain intact when
-an experiment type changes the visible fields.
+This function updates gel, lane, tag, and band values from the submitted form.
+It checks lane counts, label positions, band names, percentages, and lane
+numbers; hidden lane values remain intact when an experiment type changes the
+visible fields.
 
 #### `update_annotation_from_form(form, annotation, settings)`
 
@@ -391,7 +406,9 @@ This template shows the original filename under the display name, plus the
 original preview and files beside the structured annotation form and any
 existing annotated copy. It renders configured gel fields, project tag
 buttons, visibility controls, and one settings-driven row per lane. Its three
-numbered sections are Gel, Lanes, and Picture.
+numbered sections are Gel, Lanes, and Picture. The Picture section lets a
+user position band marks on the original preview, choose a settings-based name,
+select lanes, move or remove marks, and save them with the annotation.
 
 ### `templates/project.html`
 
@@ -570,6 +587,12 @@ This test installs project settings, saves gel and lane values, and checks the
 display name, search/filter routes, and CSV export. It also generates and
 uploads annotated copies, then compares original image bytes before and after.
 
+#### `test_band_marks_save_export_and_render_in_margin(tmp_path)`
+
+This test saves multiple bands, checks the per-lane CSV column and the
+settings-based name list, then verifies that generated ticks stay in the
+right-side margin and the source JPEG remains byte-for-byte unchanged.
+
 ### `tests/test_gel_settings.py`
 
 This file checks project settings templates and the annotation helpers that
@@ -613,6 +636,11 @@ It also verifies that a lane export row contains original filenames.
 This test adds one dropdown choice and one band name to a project's settings
 file. It reloads the file and confirms both additions were saved.
 
+#### `test_band_name_templates_are_validated(tmp_path)`
+
+This test checks that experiment-to-band-list mappings cannot refer to an
+unknown band-name list.
+
 ### `tests/test_gel_image.py`
 
 This file checks the compact text labels used in annotated image copies. It
@@ -638,18 +666,26 @@ minicircle name.
 This test checks that the generated image footer contains both the display
 name and original scanner filename.
 
+#### `test_annotated_image_draws_band_tick_in_right_margin(tmp_path)`
+
+This test confirms that a band tick appears in the white margin and that the
+same image row inside the gel remains unchanged.
+
 ### `settings_templates/s1_minicircle.json`
 
 This ready-to-copy file provides the S1 minicircle experiment types, gel and
 lane field definitions, dropdown choices, lane-template mapping, defaults,
 and band-name lists. It places Minicircle label after Minicircle in each
-matching experiment template, but not in the library PCR check template.
+matching experiment template, but not in the library PCR check template. It
+maps S1 experiments to denaturing band names and library PCR checks to native
+library band names.
 
 ### `settings_templates/generic.json`
 
 This smaller ready-to-copy file gives other projects a simple starting set of
 gel and lane fields. It uses the same JSON layout so a lab can extend its
-choices by editing the file.
+choices by editing the file. Its sample band-name lists are empty and its
+experiment map is ready to be filled with added names.
 
 ### `tests/test_gel_notes.py`
 

@@ -53,5 +53,6 @@
   ],
   "default_lane_fields": ["lane_role", "minicircle", "enzyme", "time_min", "replicate", "exclude_from_analysis", "exclude_reason"],
   "lane_fields_by_experiment": {"other": ["lane_role", "minicircle", "enzyme", "time_min", "replicate", "exclude_from_analysis", "exclude_reason"]},
-  "band_names": {"denaturing_s1": [], "native_library_pcr": []}
+  "band_names": {"denaturing_s1": [], "native_library_pcr": []},
+  "band_names_by_experiment": {"other": "denaturing_s1"}
 }

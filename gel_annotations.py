@@ -1,4 +1,5 @@
 import json
+import math
 import re
 from pathlib import Path
 
@@ -56,6 +57,55 @@ def resize_lanes(lanes: list, lane_count: int) -> list[dict]:
     return resized
 
 
+# Validate saved bands and keep their positions and lane numbers consistent.
+def normalize_bands(
+    bands: object, lane_count: int, allowed_names: list[str] | None = None
+) -> list[dict]:
+    if not isinstance(bands, list):
+        raise ValueError("Bands must be a list.")
+    normalized = []
+    for band in bands:
+        if not isinstance(band, dict):
+            raise ValueError("Each band must be an object.")
+        name = band.get("name")
+        position = band.get("position")
+        lanes = band.get("lanes")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Each band needs a name.")
+        if allowed_names is not None and name not in allowed_names:
+            raise ValueError(f"Choose a band name from the project settings: {name}")
+        if isinstance(position, bool):
+            raise ValueError("Band positions must be percentages.")
+        try:
+            position = float(position)
+        except (TypeError, ValueError) as error:
+            raise ValueError("Band positions must be percentages.") from error
+        if not math.isfinite(position) or not 0 <= position <= 100:
+            raise ValueError("Band positions must be between 0 and 100.")
+        if not isinstance(lanes, list) or any(
+            type(lane) is not int or not 1 <= lane <= lane_count
+            for lane in lanes
+        ):
+            raise ValueError("Band lanes must be valid lane numbers.")
+        if len(set(lanes)) != len(lanes):
+            raise ValueError("A band cannot list a lane more than once.")
+        normalized.append(
+            {"name": name.strip(), "position": position, "lanes": lanes}
+        )
+    return normalized
+
+
+# Read and validate bands submitted by the gel-page editor.
+def parse_bands(
+    value: str, lane_count: int, allowed_names: list[str] | None = None
+) -> list[dict]:
+    try:
+        bands = json.loads(value)
+    except json.JSONDecodeError as error:
+        raise ValueError("Band data is not valid JSON.") from error
+    return normalize_bands(bands, lane_count, allowed_names)
+
+
 # Load structured annotations while keeping previous notes JSON fields intact.
 def load_annotation(notes_path: Path, settings: dict | None = None) -> dict:
     if notes_path.suffix.lower() != ".json":
@@ -81,6 +131,9 @@ def load_annotation(notes_path: Path, settings: dict | None = None) -> dict:
         or not all(isinstance(lane, dict) for lane in lanes)
     ):
         raise ValueError("Gel annotations and lanes must have valid JSON shapes.")
+    bands = annotation.get("bands", [])
+    if not isinstance(bands, list):
+        raise ValueError("Saved bands must be a list.")
     if "hidden" in annotation and not isinstance(annotation["hidden"], bool):
         raise ValueError("The hidden mark must be true or false.")
     annotation.pop("linked_scans", None)
@@ -109,6 +162,7 @@ def load_annotation(notes_path: Path, settings: dict | None = None) -> dict:
         allowed_counts = {int(option) for option in lane_count_field["options"]}
         if lane_count not in allowed_counts:
             raise ValueError("The saved number of lanes is not supported.")
+    annotation["bands"] = normalize_bands(bands, lane_count)
     lane_defaults = settings.get("field_defaults", {}).get("lane", {}) if settings else {}
     resized_lanes = resize_lanes(lanes, lane_count)
     if not gel_values and not lanes:
@@ -223,13 +277,14 @@ def make_display_name(
     legacy_notes = any(
         value not in ("", None, [])
         for key, value in annotation.items()
-        if key not in {"title", "gel", "lanes", "hidden"}
+        if key not in {"title", "gel", "lanes", "hidden", "bands"}
     )
     annotated = bool(
         details_saved
         or experiment_saved
         or saved_gel_values
         or legacy_notes
+        or annotation.get("bands")
         or any(
             value not in ("", None, [])
             and (
@@ -305,12 +360,12 @@ def make_export_rows(
         legacy_field_names.update(
             key
             for key in annotation
-            if key not in {"gel", "lanes", "tags", "hidden"}
+            if key not in {"gel", "lanes", "tags", "hidden", "bands"}
         )
 
     fixed_fields = [
         "display_name", "project", "date", "time", "channel", "experiment_type",
-        "original_files", "tags", "lane_number",
+        "original_files", "tags", "bands", "lane_number",
     ]
     headers = (
         fixed_fields
@@ -356,6 +411,11 @@ def make_export_rows(
                 "tags": "; ".join(
                     f"#{tag}" for tag in annotation.get("tags", [])
                 ),
+                "bands": "; ".join(
+                    band["name"]
+                    for band in annotation.get("bands", [])
+                    if lane_number in band["lanes"]
+                ),
                 "lane_number": lane_number,
             }
             row.update(
@@ -365,7 +425,7 @@ def make_export_rows(
                 {
                     f"legacy_{name}": value
                     for name, value in annotation.items()
-                    if name not in {"gel", "lanes", "tags"}
+                    if name not in {"gel", "lanes", "tags", "bands"}
                 }
             )
             row.update(

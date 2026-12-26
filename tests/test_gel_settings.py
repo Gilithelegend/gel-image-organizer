@@ -28,6 +28,12 @@ def test_copy_project_settings_template(tmp_path):
     settings = load_settings(settings_path)
     assert "library PCR check" in settings["experiment_types"]
     assert settings["defaults"]["thickness_mm"] == 1
+    assert settings["band_names_by_experiment"]["S1 time course"] == (
+        "denaturing_s1"
+    )
+    assert settings["band_names_by_experiment"]["library PCR check"] == (
+        "native_library_pcr"
+    )
     assert settings["gel_type_presets"]["denaturing"] == {
         "acrylamide_percent": 10,
         "pre_run": "1 hour",
@@ -66,6 +72,21 @@ def test_gel_type_presets_are_optional_and_validated(tmp_path):
         raise AssertionError("Invalid preset fields should be rejected.")
 
 
+# Reject experiment-to-band mappings that use unknown names.
+def test_band_name_templates_are_validated(tmp_path):
+    settings = load_settings(TEMPLATES / "s1_minicircle.json")
+    settings["band_names_by_experiment"]["S1 time course"] = "missing_list"
+    settings_path = tmp_path / "bad-band-settings.json"
+    settings_path.write_text(json.dumps(settings), encoding="utf-8")
+
+    try:
+        load_settings(settings_path)
+    except ValueError as error:
+        assert "Band-name templates" in str(error)
+    else:
+        raise AssertionError("Invalid band-name lists should be rejected.")
+
+
 # Keep old notes and titles readable while supplying default lane rows.
 def test_load_annotation_preserves_legacy_title(tmp_path):
     notes_path = tmp_path / "gel.json"
@@ -87,6 +108,7 @@ def test_load_annotation_preserves_legacy_title(tmp_path):
     assert annotation["gel"]["details"] == "LacI looping"
     assert annotation["free_notes"] == "Old note"
     assert annotation["legacy_lanes"] == "Ladder\nSample 1"
+    assert annotation["bands"] == []
     assert make_display_name(
         {"date": "2026-11-19", "time": "16h32m34s"}, annotation, settings
     ) == ("2026-11-19_LacI-looping_1632", True)

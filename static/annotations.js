@@ -209,6 +209,153 @@ function applyGelTypePreset(select) {
     });
 }
 
+let bands = Array.isArray(window.savedBands)
+    ? window.savedBands.map(band => ({...band, lanes: [...band.lanes]}))
+    : [];
+let currentBandPosition = null;
+let movingBandIndex = null;
+
+// Draw saved band marks, list them, and refresh the hidden form value.
+function renderBands() {
+    const markerLayer = document.getElementById("band-marker-layer");
+    const bandList = document.getElementById("band-list");
+    markerLayer.replaceChildren();
+    bandList.replaceChildren();
+    bands.forEach((band, index) => {
+        const line = document.createElement("div");
+        line.className = "band-line";
+        line.style.top = `${band.position}%`;
+        markerLayer.append(line);
+
+        const item = document.createElement("li");
+        item.append(
+            `${band.name} at ${Number(band.position).toFixed(1)}%; ` +
+            `lanes ${band.lanes.join(", ") || "none"} `
+        );
+        const moveButton = document.createElement("button");
+        moveButton.type = "button";
+        moveButton.textContent = "Move line";
+        moveButton.addEventListener("click", () => moveBand(index));
+        item.append(moveButton);
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.textContent = "Remove";
+        removeButton.addEventListener("click", () => removeBand(index));
+        item.append(removeButton);
+        bandList.append(item);
+    });
+    if (currentBandPosition !== null) {
+        const line = document.createElement("div");
+        line.className = "band-line";
+        line.style.top = `${currentBandPosition}%`;
+        markerLayer.append(line);
+    }
+    document.getElementById("bands-json").value = JSON.stringify(bands);
+}
+
+// Remember a band's index until the next image click moves its line.
+function moveBand(index) {
+    movingBandIndex = index;
+    currentBandPosition = null;
+    document.getElementById("band-entry-form").hidden = true;
+    document.getElementById("band-status").textContent =
+        "Click the image where this band line should move.";
+}
+
+// Remove a band from the unsaved form data.
+function removeBand(index) {
+    bands.splice(index, 1);
+    renderBands();
+}
+
+// Position a new band or move the selected band's line.
+function handleBandImageClick(event) {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    currentBandPosition = Math.round(
+        ((event.clientY - bounds.top) / bounds.height) * 1000
+    ) / 10;
+    currentBandPosition = Math.min(100, Math.max(0, currentBandPosition));
+    if (movingBandIndex !== null) {
+        bands[movingBandIndex].position = currentBandPosition;
+        movingBandIndex = null;
+        currentBandPosition = null;
+        document.getElementById("band-status").textContent = "Band line moved.";
+        renderBands();
+        return;
+    }
+    document.querySelectorAll(".band-lane")
+        .forEach(control => { control.checked = true; });
+    document.getElementById("band-entry-form").hidden = false;
+    document.getElementById("band-status").textContent =
+        `Band position: ${currentBandPosition}%. Choose its name and lanes.`;
+    renderBands();
+}
+
+// Add the selected band details to the unsaved form data.
+function saveBand() {
+    const name = document.getElementById("band-name").value;
+    if (currentBandPosition === null) {
+        window.alert("Click the gel image to choose a band position.");
+        return;
+    }
+    if (!name || name === "__add_option__") {
+        window.alert("Choose a band name first.");
+        return;
+    }
+    const lanes = [...document.querySelectorAll(".band-lane:checked")]
+        .map(control => Number(control.value));
+    bands.push({name, position: currentBandPosition, lanes});
+    currentBandPosition = null;
+    document.getElementById("band-entry-form").hidden = true;
+    document.getElementById("band-status").textContent =
+        "Band added. Save the annotation to keep it.";
+    renderBands();
+}
+
+// Tick or untick every lane in the current band editor.
+function setAllBandLanes(checked) {
+    document.querySelectorAll(".band-lane")
+        .forEach(control => { control.checked = checked; });
+}
+
+// Choose the settings-based band-name list for the selected experiment.
+function updateBandNameOptions() {
+    const select = document.getElementById("band-name");
+    const experimentType = document.getElementById("gel_experiment_type");
+    if (!select || !experimentType) {
+        return;
+    }
+    const category = window.bandNamesByExperiment?.[experimentType.value];
+    const previousValue = select.value;
+    select.replaceChildren();
+    if (!category) {
+        select.disabled = true;
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = "Choose experiment type first";
+        select.add(placeholder);
+        select.dataset.fieldName = "";
+        select.dataset.previousValue = "";
+        return;
+    }
+    select.disabled = false;
+    select.dataset.fieldName = `band_names:${category}`;
+    (window.projectBandNames?.[category] || []).forEach(name => {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        select.add(option);
+    });
+    const addOptionItem = document.createElement("option");
+    addOptionItem.value = "__add_option__";
+    addOptionItem.textContent = "Add new option...";
+    select.add(addOptionItem);
+    select.value = [...select.options].some(
+        option => option.value === previousValue
+    ) ? previousValue : select.options[0].value;
+    select.dataset.previousValue = select.value;
+}
+
 document.querySelectorAll("select[data-field-name]").forEach(select => {
     select.dataset.previousValue = select.value;
     updateOtherInput(select);
@@ -216,6 +363,9 @@ document.querySelectorAll("select[data-field-name]").forEach(select => {
 });
 document.getElementById("gel_gel_type")
     ?.addEventListener("change", event => applyGelTypePreset(event.target));
+updateBandNameOptions();
+document.getElementById("gel_experiment_type")
+    ?.addEventListener("change", updateBandNameOptions);
 document.querySelectorAll(".tag-choice")
     .forEach(button => button.addEventListener("click", () => addTag(button)));
 document.getElementById("fill-series")
@@ -227,3 +377,14 @@ document.querySelectorAll(".all-lanes-row [data-field-key]")
             control.addEventListener("input", () => fillAllLanes(control));
         }
     });
+const bandImage = document.getElementById("band-image");
+if (bandImage) {
+    renderBands();
+    bandImage.addEventListener("click", handleBandImageClick);
+    document.getElementById("save-band")
+        .addEventListener("click", saveBand);
+    document.getElementById("tick-all-bands")
+        .addEventListener("click", () => setAllBandLanes(true));
+    document.getElementById("untick-all-bands")
+        .addEventListener("click", () => setAllBandLanes(false));
+}

@@ -18,6 +18,11 @@
         fieldset { border: 0; padding: 0; }
         .lane-tools { margin: 1rem 0; }
         .lane-table-wrap { overflow-x: auto; margin: 1rem 0; }
+        #band-image-wrapper { position: relative; display: inline-block; max-width: 100%; }
+        #band-image { display: block; cursor: crosshair; }
+        #band-marker-layer { position: absolute; inset: 0; pointer-events: none; }
+        .band-line { position: absolute; left: 0; right: 0; height: 2px; background: #d00; }
+        .band-choice { display: inline-block; margin-right: 0.6rem; }
         table { border-collapse: collapse; }
         th, td { border: 1px solid #ccc; padding: 0.35rem; text-align: left; }
         td { min-width: 10rem; }
@@ -51,6 +56,8 @@
     {% if preset_saved %}<p role="status">Gel-type preset saved.</p>{% endif %}
 
     <form method="post" id="annotation-form">
+        <input id="bands-json" type="hidden" name="bands"
+               value="{{ annotation.get('bands', []) | tojson | forceescape }}">
         {% if copied_from %}
             <input type="hidden" name="copy_from" value="{{ copied_from }}">
         {% endif %}
@@ -158,8 +165,47 @@
                 <p>{{ gel.date }} {{ gel.time }} · {{ gel.channel or "no channel" }}</p>
                 <h3>Original gel</h3>
                 {% if gel.preview %}
-                    <img src="{{ url_for('gel_image', gel_id=gel.id) }}"
-                         alt="Original gel">
+                    <div id="band-image-wrapper">
+                        <img id="band-image"
+                             src="{{ url_for('gel_image', gel_id=gel.id) }}"
+                             alt="Original gel">
+                        <div id="band-marker-layer" aria-hidden="true"></div>
+                    </div>
+                    {% if band_names_by_experiment %}
+                        <section id="band-editor" data-lane-count="{{ lanes|length }}">
+                            <p id="band-status">Click the gel image to position a band.</p>
+                            <div id="band-entry-form" hidden>
+                                <label for="band-name">Band name</label>
+                                <select id="band-name"
+                                        data-field-name="band_names:{{ band_category }}"
+                                        {% if not band_category %}disabled{% endif %}>
+                                    {% for name in band_names %}
+                                        <option value="{{ name }}">{{ name }}</option>
+                                    {% endfor %}
+                                    {% if band_category %}
+                                        <option value="__add_option__">Add new option...</option>
+                                    {% else %}
+                                        <option value="">Choose experiment type first</option>
+                                    {% endif %}
+                                </select>
+                                <p>Which lanes have this band?</p>
+                                <div id="band-lane-choices">
+                                    {% for lane in lanes %}
+                                        <label class="band-choice">
+                                            <input class="band-lane" type="checkbox"
+                                                   value="{{ loop.index }}" checked>
+                                            {{ loop.index }}
+                                        </label>
+                                    {% endfor %}
+                                </div>
+                                <button type="button" id="tick-all-bands">Tick all</button>
+                                <button type="button" id="untick-all-bands">Untick all</button>
+                                <button type="button" id="save-band">Add band</button>
+                            </div>
+                            <h4>Marked bands</h4>
+                            <ul id="band-list"></ul>
+                        </section>
+                    {% endif %}
                     <button type="submit"
                             formaction="{{ url_for('make_annotated_image', gel_id=gel.id) }}"
                             formnovalidate>Make annotated image</button>
@@ -199,6 +245,9 @@
     </form>
     <script>
         window.gelTypePresets = {{ gel_type_presets | tojson }};
+        window.savedBands = {{ annotation.get('bands', []) | tojson }};
+        window.bandNamesByExperiment = {{ band_names_by_experiment | tojson }};
+        window.projectBandNames = {{ settings.band_names | tojson }};
     </script>
     <script src="{{ url_for('static', filename='annotations.js') }}"></script>
 </body>

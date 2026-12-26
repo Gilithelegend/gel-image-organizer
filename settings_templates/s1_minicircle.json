@@ -79,5 +79,14 @@
   "band_names": {
     "denaturing_s1": ["stuck in well", "DS MC (closed circle)", "SS MC (other strand nicked)", "SS linear, full length", "short fragment", "smear"],
     "native_library_pcr": ["library product (~170 bp)", "higher bands", "primers or primer dimer", "ladder band (size)"]
+  },
+  "band_names_by_experiment": {
+    "S1 titration": "denaturing_s1",
+    "S1 time course": "denaturing_s1",
+    "S1 single time point": "denaturing_s1",
+    "nick control": "denaturing_s1",
+    "gel purification": "denaturing_s1",
+    "library PCR check": "native_library_pcr",
+    "other": "denaturing_s1"
   }
 }

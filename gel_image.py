@@ -4,6 +4,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 
 PREVIEW_CACHE_DIRECTORY = ".gel-image-organizer-preview-cache"
+BAND_MARGIN_WIDTH = 160
 
 
 # Make a short lane label from the annotation fields.
@@ -97,8 +98,19 @@ def create_annotated_image(
         default=0,
     )
     strip_height = max(100, widest_label + 28)
+    bands = annotation.get("bands", [])
+    widest_band_name = max(
+        (
+            draw_sample.textbbox((0, 0), band["name"], font=font)[2]
+            for band in bands
+        ),
+        default=0,
+    )
+    band_margin = max(BAND_MARGIN_WIDTH, widest_band_name + 36)
     canvas = Image.new(
-        "RGB", (original.width, original.height + strip_height), "white"
+        "RGB",
+        (original.width + band_margin, original.height + strip_height),
+        "white",
     )
     canvas.paste(original, (0, strip_height))
     draw = ImageDraw.Draw(canvas)
@@ -126,6 +138,24 @@ def create_annotated_image(
             original.width - rotated_label.width,
         )
         canvas.paste(rotated_label, (x_position, 4), rotated_label)
+
+    for band in bands:
+        y_position = strip_height + round(
+            original.height * float(band["position"]) / 100
+        )
+        tick_start = original.width + 6
+        draw.line(
+            (tick_start, y_position, tick_start + 12, y_position),
+            fill="black",
+            width=1,
+        )
+        band_name_height = draw.textbbox((0, 0), band["name"], font=font)[3]
+        draw.text(
+            (tick_start + 18, y_position - band_name_height // 2),
+            band["name"],
+            font=font,
+            fill="black",
+        )
 
     footer = f"{display_name} | {original_filename}"
     footer_font = ImageFont.load_default(size=8)
