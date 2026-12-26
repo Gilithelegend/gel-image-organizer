@@ -17,6 +17,17 @@ def parse_tags(value: str) -> list[str]:
     return tags
 
 
+# Normalize older saved tag text and the current list format.
+def normalize_saved_tags(value: object) -> list[str]:
+    if isinstance(value, str):
+        return parse_tags(value)
+    if not isinstance(value, list) or not all(
+        isinstance(tag, str) for tag in value
+    ):
+        raise ValueError("Saved tags must be a list of words.")
+    return parse_tags(" ".join(value))
+
+
 # Build empty gel-level values from the project's field definitions.
 def empty_gel_values(settings: dict | None) -> dict:
     values = {}
@@ -30,6 +41,7 @@ def empty_gel_values(settings: dict | None) -> dict:
         for name, value in settings["defaults"].items():
             if values.get(name) in ("", None):
                 values[name] = value
+        values.update(settings.get("field_defaults", {}).get("gel", {}))
     else:
         values["lane_count"] = 10
     return values
@@ -70,19 +82,14 @@ def load_annotation(notes_path: Path, settings: dict | None = None) -> dict:
     ):
         raise ValueError("Gel annotations and lanes must have valid JSON shapes.")
     annotation.pop("linked_scans", None)
-    saved_tags = annotation.get("tags", [])
-    if not isinstance(saved_tags, list) or not all(
-        isinstance(tag, str) for tag in saved_tags
-    ):
-        raise ValueError("Saved tags must be a list of words.")
-    annotation["tags"] = parse_tags(" ".join(saved_tags))
+    annotation["tags"] = normalize_saved_tags(annotation.get("tags", []))
     saved_title = annotation.get("title", "")
     if not isinstance(saved_title, str):
         raise ValueError("The saved title must be text.")
 
     merged_gel_values = empty_gel_values(settings)
     merged_gel_values.update(gel_values)
-    if not merged_gel_values.get("details") and saved_title:
+    if saved_title and not gel_values.get("details"):
         merged_gel_values["details"] = saved_title
 
     try:
@@ -100,9 +107,13 @@ def load_annotation(notes_path: Path, settings: dict | None = None) -> dict:
         allowed_counts = {int(option) for option in lane_count_field["options"]}
         if lane_count not in allowed_counts:
             raise ValueError("The saved number of lanes is not supported.")
+    lane_defaults = settings.get("field_defaults", {}).get("lane", {}) if settings else {}
+    resized_lanes = resize_lanes(lanes, lane_count)
+    if not gel_values and not lanes:
+        resized_lanes = [dict(lane_defaults) for _ in resized_lanes]
     annotation["title"] = saved_title
     annotation["gel"] = merged_gel_values
-    annotation["lanes"] = resize_lanes(lanes, lane_count)
+    annotation["lanes"] = resized_lanes
     return annotation
 
 
@@ -119,12 +130,7 @@ def add_tag_to_notes(notes_path: Path, tag: str) -> None:
             raise ValueError("The annotations file must contain a JSON object.")
     else:
         annotation = {}
-    saved_tags = annotation.get("tags", [])
-    if not isinstance(saved_tags, list) or not all(
-        isinstance(item, str) for item in saved_tags
-    ):
-        raise ValueError("Saved tags must be a list of words.")
-    tags = parse_tags(" ".join(saved_tags))
+    tags = normalize_saved_tags(annotation.get("tags", []))
     if tag not in tags:
         tags.append(tag)
     annotation["tags"] = tags
@@ -159,6 +165,21 @@ def make_display_name(
                 if "default" in field
             }
         )
+        defaults.update(settings.get("field_defaults", {}).get("gel", {}))
+    lane_defaults = (
+        settings.get("field_defaults", {}).get("lane", {})
+        if settings
+        else {}
+    )
+    details_saved = bool(details) and (
+        bool(annotation.get("title"))
+        or "details" not in defaults
+        or not values_match(details, defaults["details"])
+    )
+    experiment_saved = bool(experiment_type) and (
+        "experiment_type" not in defaults
+        or not values_match(experiment_type, defaults["experiment_type"])
+    )
     saved_gel_values = any(
         value not in ("", None, [])
         and not values_match(value, defaults[name])
@@ -178,11 +199,19 @@ def make_display_name(
         if key not in {"title", "gel", "lanes"}
     )
     annotated = bool(
-        details
-        or experiment_type
+        details_saved
+        or experiment_saved
         or saved_gel_values
         or legacy_notes
-        or any(any(str(value) for value in lane.values()) for lane in annotation["lanes"])
+        or any(
+            value not in ("", None, [])
+            and (
+                name not in lane_defaults
+                or not values_match(value, lane_defaults[name])
+            )
+            for lane in annotation["lanes"]
+            for name, value in lane.items()
+        )
     )
     if not annotated:
         return gel["time"], False

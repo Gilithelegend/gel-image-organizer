@@ -6,6 +6,7 @@
     "first_lane_position": 8,
     "last_lane_position": 92
   },
+  "field_defaults": {"gel": {}, "lane": {}},
   "gel_fields": [
     {"name": "details", "label": "Details", "type": "text"},
     {"name": "experiment_type", "label": "Experiment type", "type": "select", "options": ["other"]},

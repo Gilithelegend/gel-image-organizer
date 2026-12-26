@@ -76,8 +76,9 @@ templates, and band-name lists without putting those choices in Python code.
 #### `validate_settings(settings)`
 
 This function checks that a settings object has the lists and field definitions
-the forms need. It raises a clear error for a malformed configuration rather
-than rendering an incomplete form.
+the forms need, including gel and lane field defaults. It removes the retired
+linked-scan setting when loading an older project file and raises a clear error
+for malformed configuration.
 
 #### `load_settings(settings_path)`
 
@@ -114,8 +115,7 @@ text, and lane-by-lane CSV export rows.
 #### `empty_gel_values(settings)`
 
 This function creates empty gel form values from the configured fields and
-defaults. It lets an unannotated gel open with the project's configured
-starting values.
+defaults. It applies the project's gel defaults when a gel has no annotation.
 
 #### `resize_lanes(lanes, lane_count)`
 
@@ -128,12 +128,18 @@ configured lane counts.
 This function reads the per-gel JSON, merges configured defaults, and ensures
 there is one lane record per lane. It preserves prior note keys and carries an
 older title into the Details field, while the gel page keeps other legacy
-notes visible in a Previous notes section. Old linked-scan data is ignored.
+notes visible in a Previous notes section. Old linked-scan data is ignored,
+and new gels receive the project's lane defaults.
 
 #### `parse_tags(value)`
 
 This function splits tags on spaces or commas, removes leading `#` signs,
 converts them to lowercase, and rejects invalid tag names.
+
+#### `normalize_saved_tags(value)`
+
+This helper reads the current list format or older text tags and returns
+normalized lowercase tag words.
 
 #### `add_tag_to_notes(notes_path, tag)`
 
@@ -145,7 +151,7 @@ saved values. The list page uses it for the multi-gel tag action.
 This function writes the structured annotation to the existing notes JSON
 path. It refuses non-JSON paths and symlinked files.
 
-#### `make_display_name(gel, annotation)`
+#### `make_display_name(gel, annotation, settings=None)`
 
 This function combines the scan date, experiment type, Details, and compact
 scan time for an annotated gel. Until annotation exists, it returns scanner
@@ -222,24 +228,23 @@ per request, even when that project has several gels.
 #### `gel_page_values(gel, settings)`
 
 This function picks the lane fields for the gel's experiment type and finds
-other gels in its project. The gel page uses these values to render the
-settings-driven form and linked-scan choices.
+project tags and other annotated gels. The gel page uses them for tag buttons
+and the copy-from-gel dropdown.
 
 #### `read_field_value(field, form, field_name)`
 
 This function reads one submitted field using its configured type and choices.
 It validates dropdowns, checkbox lists, and numeric values before saving.
 
-#### `read_annotation_form(form, annotation, settings, valid_gel_ids)`
+#### `read_annotation_form(form, annotation, settings)`
 
-This function updates gel and lane values from the submitted form and checks
-lane counts, label positions, and linked scans. Existing hidden lane values
-remain intact when an experiment type changes the visible fields.
+This function updates gel, lane, and tag values from the submitted form. It
+checks lane counts and label positions; hidden lane values remain intact when
+an experiment type changes the visible fields.
 
-#### `update_annotation_from_form(gel, form, annotation, settings)`
+#### `update_annotation_from_form(form, annotation, settings)`
 
-This helper gets the other gels in the same project and validates the submitted
-linked-scan choices. It then reads the form values using the project's settings.
+This helper reads the submitted values using the project's settings.
 
 #### `annotated_image_path(gel)`
 
@@ -250,6 +255,11 @@ gel's files. It does not use a client-supplied path.
 
 This function checks the input folder, creates the Flask app, and registers the web routes. Tests call it with sample or temporary folders, and the command-line program calls it with the user's folder.
 
+#### `load_copy_annotation(main_folder, target, source_id, settings)`
+
+This helper checks that the source gel is annotated and belongs to the target
+project, then reads its notes for the copy form.
+
 #### `gel_list()`
 
 This route displays the gels and supports search plus project, date, experiment
@@ -259,6 +269,16 @@ type, minicircle, and tag filters. It sorts by project or newest date and time.
 
 This route validates selected gel IDs and adds one normalized tag to each
 notes file, preserving the other saved values.
+
+#### `copy_annotation(gel_id)`
+
+This route validates the selected source gel and reloads the target page with
+its values in the form. It does not write notes.
+
+#### `save_project_defaults(gel_id)`
+
+This route stores the form's gel-level values and first-lane values in the
+project settings JSON without saving the gel's notes.
 
 #### `project_settings(project)`
 
@@ -324,8 +344,9 @@ action.
 
 This template shows the original preview and files beside the structured
 annotation form and any existing annotated copy. It renders configured gel
-fields, project tag buttons, lane editing shortcuts, and one settings-driven
-row per lane.
+fields, project tag buttons, an annotated-gel copy control, and one
+settings-driven row per lane. Its three numbered sections are Gel, Lanes, and
+Picture.
 
 ### `templates/project.html`
 
@@ -336,9 +357,8 @@ already installed and provides controls for editing band-name lists.
 ### `templates/_fields.html`
 
 This template macro renders text, number, textarea, dropdown, and checkbox-list
-controls from settings field definitions. Reusing the macro keeps the gel and
-lane forms consistent, and exposes the configured "other" and add-option
-controls.
+controls from settings field definitions. Dropdowns contain Other and Add new
+option choices; the extra text box is hidden until Other is selected.
 
 ### `static/annotations.js`
 
@@ -356,10 +376,15 @@ not already there.
 This function shows the extra text box only while the matching dropdown's
 "other" item is selected. It keeps unused custom-value boxes out of the way.
 
-#### `addOption(button)`
+#### `addOption(select)`
 
-This function asks for a new option and sends it to the project settings
-route. It adds the saved option to the open dropdown without reloading the gel.
+This function asks for a new option and saves it to project settings. It adds
+the choice to all matching dropdowns without reloading the gel.
+
+#### `changeDropdown(select)`
+
+This function opens the add-option prompt or shows the Other text box when a
+dropdown's special choice is selected.
 
 #### `fillSeries()`
 
@@ -371,10 +396,12 @@ must be one value for each selected row.
 
 This function repeats the source lane values in order across the target range.
 It checks that the ranges are whole lane numbers and stay inside the gel.
+The source lane values are saved before copying, so a larger or overlapping
+target repeats the original values and helpful messages explain invalid ranges.
 
 #### `fillAllLanes(control)`
 
-This function copies the chosen value in the All lanes row to the matching
+This function copies the value chosen in the All lanes row to the matching
 field in every lane.
 
 #### `captureLaneValues(row)` and `applyLaneValues(row, values)`
@@ -460,7 +487,8 @@ its original bytes after annotation generation and upload.
 #### `test_legacy_notes_remain_visible(tmp_path)`
 
 This test loads a pre-structured notes file after installing project settings.
-It checks that the prior title and free-text notes still appear on the gel page.
+It checks that the prior title appears in Details and the free-text notes
+remain visible on the gel page.
 
 #### `test_gel_list_shows_gels_and_default_sort()`
 
@@ -469,6 +497,21 @@ This test checks that the list page loads, puts the newest sample gel first, and
 #### `test_gel_list_filters_and_sorts_by_project()`
 
 This test requests only Project B and selects project sorting. It checks that the other project's gel does not appear in the filtered result.
+
+#### `test_bulk_tags_filters_search_and_export(tmp_path)`
+
+This test tags multiple gels, checks that their other notes stay unchanged, and
+verifies tag filtering, search, and CSV export.
+
+#### `test_copy_annotation_stays_unsaved_until_save(tmp_path)`
+
+This test copies an annotated gel into the form and checks that the target
+notes remain untouched until Save is clicked.
+
+#### `test_save_and_apply_project_defaults(tmp_path)`
+
+This test saves project defaults from a gel form and checks that a new gel is
+pre-filled without creating its notes file.
 
 #### `test_unrecognized_files_page()`
 
@@ -499,6 +542,16 @@ confirms that settings are valid JSON with their expected experiment choices.
 This test reads an older notes file that only has the original title and free
 notes. It checks that both remain available and configured lane rows are
 created.
+
+#### `test_project_field_defaults(tmp_path)`
+
+This test loads gel and lane defaults from project settings and checks that
+they fill an unannotated gel.
+
+#### `test_removed_lane_fields_stay_loaded_but_are_not_exported(tmp_path)`
+
+This test confirms older lane values still load while removed S1 fields do not
+become CSV columns.
 
 #### `test_make_display_name_and_csv_rows()`
 

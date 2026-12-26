@@ -9,6 +9,8 @@ FIELD_TYPES = {"text", "textarea", "number", "select", "checkboxes"}
 def validate_settings(settings: object) -> dict:
     if not isinstance(settings, dict):
         raise ValueError("Settings must contain a JSON object.")
+    # Ignore the removed field when loading older project settings.
+    settings.pop("linked_scan_types", None)
     for key in ("experiment_types", "gel_fields", "lane_fields"):
         if not isinstance(settings.get(key), list):
             raise ValueError(f"Settings must include a {key} list.")
@@ -16,6 +18,9 @@ def validate_settings(settings: object) -> dict:
         raise ValueError("Settings must include lane fields by experiment.")
     if not isinstance(settings.get("defaults"), dict):
         raise ValueError("Settings must include defaults.")
+    field_defaults = settings.get("field_defaults", {})
+    if not isinstance(field_defaults, dict):
+        raise ValueError("Field defaults must be an object.")
     if not isinstance(settings.get("band_names"), dict):
         raise ValueError("Settings must include band-name lists.")
     if not all(isinstance(item, str) for item in settings["experiment_types"]):
@@ -52,6 +57,13 @@ def validate_settings(settings: object) -> dict:
 
     gel_field_names = {field["name"] for field in settings["gel_fields"]}
     lane_field_names = {field["name"] for field in settings["lane_fields"]}
+    for level, field_names in (
+        ("gel", gel_field_names),
+        ("lane", lane_field_names),
+    ):
+        defaults = field_defaults.get(level, {})
+        if not isinstance(defaults, dict) or not set(defaults).issubset(field_names):
+            raise ValueError(f"{level.title()} defaults name invalid fields.")
     required_gel_fields = {
         "details", "experiment_type", "lane_count",
         "first_lane_position", "last_lane_position",

@@ -6,7 +6,7 @@
     <title>{{ gel.display_name }} - {{ gel.project }}</title>
     <style>
         body { font-family: sans-serif; margin: 2rem; }
-        main { display: grid; grid-template-columns: minmax(18rem, 1fr) 2fr; gap: 2rem; }
+        main { display: grid; gap: 1.5rem; }
         img { max-width: 100%; height: auto; }
         label { display: block; margin: 0.6rem 0 0.2rem; }
         input, textarea, select { box-sizing: border-box; max-width: 100%; }
@@ -16,77 +16,86 @@
         .other-option.visible { display: block; }
         .choice { display: inline-block; margin-right: 0.7rem; }
         fieldset { border: 0; padding: 0; }
+        .lane-tools { margin: 1rem 0; }
         .lane-table-wrap { overflow-x: auto; margin: 1rem 0; }
         table { border-collapse: collapse; }
         th, td { border: 1px solid #ccc; padding: 0.35rem; text-align: left; }
         td { min-width: 10rem; }
-        @media (max-width: 800px) { main { display: block; } }
+        .part { border-top: 1px solid #ccc; padding-top: 0.5rem; }
+        @media (max-width: 800px) { body { margin: 1rem; } }
     </style>
 </head>
 <body data-project="{{ gel.project }}">
     <p><a href="{{ url_for('gel_list') }}">Back to gels</a></p>
     <h1>{{ gel.display_name }}</h1>
-    <main>
-        <section>
-            <h2>Original gel</h2>
-            <p>{{ gel.date }} {{ gel.time }} · {{ gel.channel or "no channel" }}</p>
-            {% if gel.preview %}
-                <img src="{{ url_for('gel_image', gel_id=gel.id) }}" alt="Original gel">
-            {% else %}
-                <p>no preview</p>
+    <details>
+        <summary>Previous notes</summary>
+        {% for key, value in annotation.items() %}
+            {% if key not in ["title", "gel", "lanes", "tags"] %}
+                <p><strong>{{ key }}</strong>: {{ value | tojson }}</p>
             {% endif %}
-            {% if gel.annotated_preview %}
-                <h2>Annotated copy</h2>
-                <img src="{{ url_for('gel_annotated_image', gel_id=gel.id) }}"
-                     alt="Annotated gel copy">
-            {% endif %}
-            <h2>Original files</h2>
-            <ul>
-                {% for filename in gel.files %}
-                    {% if filename != gel.annotated_preview %}
-                        <li>{{ filename }}</li>
-                    {% endif %}
-                {% endfor %}
-            </ul>
-        </section>
-        <section>
-            <details>
-                <summary>Previous notes</summary>
-                {% for key, value in annotation.items() %}
-                    {% if key not in ["title", "gel", "lanes", "tags"] %}
-                        <p><strong>{{ key }}</strong>: {{ value | tojson }}</p>
-                    {% endif %}
-                {% else %}
-                    <p>No previous notes.</p>
-                {% endfor %}
-            </details>
-            <h2>Structured annotation</h2>
-            {% if saved %}<p role="status">Annotation saved.</p>{% endif %}
-            <form method="post" id="annotation-form">
+        {% else %}
+            <p>No previous notes.</p>
+        {% endfor %}
+    </details>
+    {% if saved %}<p role="status">Annotation saved.</p>{% endif %}
+    {% if defaults_saved %}<p role="status">Project defaults saved.</p>{% endif %}
+
+    <form method="post" id="annotation-form">
+        {% if copied_from %}
+            <input type="hidden" name="copy_from" value="{{ copied_from }}">
+        {% endif %}
+        <main>
+            <section class="part">
+                <h2>1. Gel</h2>
                 <p>Scan date: {{ gel.date }} · Scan time: {{ gel.time }} ·
                    Imaging channel: {{ gel.channel or "none" }}</p>
-                <h3>Gel level</h3>
                 {% for field in gel_fields %}
-                    <div class="gel-field">
-                        <label for="gel_{{ field.name }}">{{ field.label }}</label>
-                        {{ fields.field_control(field, annotation.gel.get(field.name, ""), "gel_" ~ field.name) }}
-                    </div>
+                    {% if field.name not in ["first_lane_position", "last_lane_position"] %}
+                        <div class="gel-field">
+                            <label for="gel_{{ field.name }}">{{ field.label }}</label>
+                            {{ fields.field_control(field, annotation.gel.get(field.name, ""), "gel_" ~ field.name) }}
+                        </div>
+                    {% endif %}
                 {% endfor %}
-
-                <h3>Tags</h3>
+                <details>
+                    <summary>First / last lane position</summary>
+                    {% for field in gel_fields %}
+                        {% if field.name in ["first_lane_position", "last_lane_position"] %}
+                            <div class="gel-field">
+                                <label for="gel_{{ field.name }}">{{ field.label }}</label>
+                                {{ fields.field_control(field, annotation.gel.get(field.name, ""), "gel_" ~ field.name) }}
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                </details>
                 <label for="tags">Tags separated by spaces or commas</label>
                 <input id="tags" name="tags" value="{{ annotation.tags | join(' ') }}"
                        placeholder="#kinetics #rescan best-gel">
                 {% if project_tags %}
-                    <p>Used in this project:
+                    <p>Tags used in this project:
                         {% for tag in project_tags %}
                             <button type="button" class="tag-choice"
                                     data-tag="{{ tag }}">#{{ tag }}</button>
                         {% endfor %}
                     </p>
                 {% endif %}
+                <label for="source-gel">Start from another annotated gel</label>
+                <select id="source-gel" name="source_gel_id">
+                    <option value="">Choose a gel</option>
+                    {% for other in other_gels %}
+                        <option value="{{ other.id }}">{{ other.display_name }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit"
+                        formaction="{{ url_for('copy_annotation', gel_id=gel.id) }}"
+                        formnovalidate {% if not other_gels %}disabled{% endif %}>
+                    Copy annotation from this gel
+                </button>
+            </section>
 
-                <h3>Lane annotations</h3>
+            <section class="part">
+                <h2>2. Lanes</h2>
                 <div class="lane-tools">
                     <label for="series-field">Fill selected lanes field</label>
                     <select id="series-field">
@@ -105,7 +114,8 @@
                     <label>onto lanes
                         <input id="paste-start" type="number" min="1" value="6">
                         to
-                        <input id="paste-end" type="number" min="1" value="10">
+                        <input id="paste-end" type="number" min="1"
+                               value="{{ lanes | length }}">
                     </label>
                     <button type="button" id="copy-lanes">Copy lane block</button>
                 </div>
@@ -131,7 +141,8 @@
                                 {% set lane_index = loop.index0 %}
                                 {% set lane_number = loop.index %}
                                 <tr data-lane-index="{{ lane_index }}">
-                                    <td><input class="lane-select" type="checkbox" aria-label="Select lane {{ lane_number }}"></td>
+                                    <td><input class="lane-select" type="checkbox"
+                                               aria-label="Select lane {{ lane_number }}"></td>
                                     <th>{{ lane_number }}</th>
                                     {% for field in lane_fields %}
                                         <td>
@@ -143,21 +154,49 @@
                         </tbody>
                     </table>
                 </div>
-                <button type="submit">Save annotation</button>
+            </section>
+
+            <section class="part">
+                <h2>3. Picture</h2>
+                <p>{{ gel.date }} {{ gel.time }} · {{ gel.channel or "no channel" }}</p>
+                <h3>Original gel</h3>
                 {% if gel.preview %}
-                    <button type="submit" formaction="{{ url_for('make_annotated_image', gel_id=gel.id) }}"
+                    <img src="{{ url_for('gel_image', gel_id=gel.id) }}"
+                         alt="Original gel">
+                    <button type="submit"
+                            formaction="{{ url_for('make_annotated_image', gel_id=gel.id) }}"
                             formnovalidate>Make annotated image</button>
+                {% else %}
+                    <p>no preview</p>
                 {% endif %}
-            </form>
-            <form method="post" enctype="multipart/form-data"
-                  action="{{ url_for('upload_annotated_image', gel_id=gel.id) }}">
-                <label for="annotated_upload">Upload your annotated image (PNG or JPG)</label>
-                <input id="annotated_upload" name="annotated_image"
-                       type="file" accept=".png,.jpg,.jpeg" required>
-                <button type="submit">Upload annotated image</button>
-            </form>
-        </section>
-    </main>
+                {% if gel.annotated_preview %}
+                    <h3>Annotated copy</h3>
+                    <img src="{{ url_for('gel_annotated_image', gel_id=gel.id) }}"
+                         alt="Annotated gel copy">
+                {% endif %}
+                <h3>Original files</h3>
+                <ul>
+                    {% for filename in gel.files %}
+                        {% if filename != gel.annotated_preview %}
+                            <li>{{ filename }}</li>
+                        {% endif %}
+                    {% endfor %}
+                </ul>
+            </section>
+        </main>
+        <button type="submit">Save annotation</button>
+        <button type="submit"
+                formaction="{{ url_for('save_project_defaults', gel_id=gel.id) }}"
+                formnovalidate>Save these gel values as project defaults</button>
+    </form>
+
+    <form method="post" enctype="multipart/form-data"
+          action="{{ url_for('upload_annotated_image', gel_id=gel.id) }}">
+        <label for="annotated_upload">Upload your annotated image (PNG or JPG)</label>
+        <input id="annotated_upload" name="annotated_image"
+               type="file" accept=".png,.jpg,.jpeg" required>
+        <button type="submit">Upload annotated image</button>
+    </form>
     <script src="{{ url_for('static', filename='annotations.js') }}"></script>
 </body>
 </html>

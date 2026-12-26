@@ -55,6 +55,24 @@ def find_project_folder(main_folder: Path, project: str) -> Path | None:
     return None
 
 
+# Load an annotated source gel from the target gel's project.
+def load_copy_annotation(
+    main_folder: Path, target: dict, source_id: str, settings: dict
+) -> dict:
+    source = find_gel(main_folder, source_id)
+    if (
+        source is None
+        or source["project"] != target["project"]
+        or source["id"] == target["id"]
+    ):
+        raise ValueError("Choose another annotated gel from this project.")
+    annotation = load_annotation(source["notes_path"], settings)
+    _, annotated = make_display_name(source, annotation, settings)
+    if not annotated:
+        raise ValueError("The chosen source gel has no annotation to copy.")
+    return annotation
+
+
 # Load a gel's settings and annotation and prepare its display information.
 def add_gel_annotation(gel: dict, settings: dict | None) -> dict:
     annotation = load_annotation(gel["notes_path"], settings)
@@ -371,6 +389,63 @@ def create_app(main_folder: Path) -> Flask:
             abort(400, description=str(error_message))
         return jsonify({"ok": True, "option": option.strip()})
 
+    # Copy an annotated gel into the current form without saving its notes.
+    @app.post("/gel/<path:gel_id>/copy")
+    def copy_annotation(gel_id: str):
+        gel = find_gel(app.config["MAIN_FOLDER"], gel_id)
+        if gel is None:
+            abort(404)
+        source_id = request.form.get("source_gel_id", "")
+        try:
+            settings = load_settings(gel["project_path"] / SETTINGS_FILENAME)
+            load_copy_annotation(
+                app.config["MAIN_FOLDER"], gel, source_id, settings
+            )
+        except (FileNotFoundError, ValueError) as error_message:
+            abort(400, description=str(error_message))
+        return redirect(
+            url_for("gel_detail", gel_id=gel_id, copy_from=source_id)
+        )
+
+    # Save the current gel and first-lane values as project defaults.
+    @app.post("/gel/<path:gel_id>/defaults")
+    def save_project_defaults(gel_id: str):
+        gel = find_gel(app.config["MAIN_FOLDER"], gel_id)
+        if gel is None:
+            abort(404)
+        try:
+            settings = load_settings(gel["project_path"] / SETTINGS_FILENAME)
+            annotation = load_annotation(gel["notes_path"], settings)
+            source_id = request.form.get("copy_from", "")
+            if source_id:
+                annotation = load_copy_annotation(
+                    app.config["MAIN_FOLDER"], gel, source_id, settings
+                )
+            annotation = read_annotation_form(
+                request.form, annotation, settings
+            )
+            field_defaults = settings.get(
+                "field_defaults", {"gel": {}, "lane": {}}
+            )
+            lane_defaults = dict(field_defaults.get("lane", {}))
+            visible_names = settings["lane_fields_by_experiment"].get(
+                annotation["gel"].get("experiment_type", ""),
+                settings.get("default_lane_fields", []),
+            )
+            if annotation["lanes"]:
+                for name in visible_names:
+                    lane_defaults[name] = annotation["lanes"][0].get(name, "")
+            settings["field_defaults"] = {
+                "gel": dict(annotation["gel"]),
+                "lane": lane_defaults,
+            }
+            save_settings(gel["project_path"] / SETTINGS_FILENAME, settings)
+        except (OSError, ValueError) as error_message:
+            abort(400, description=str(error_message))
+        return redirect(
+            url_for("gel_detail", gel_id=gel_id, defaults_saved="yes")
+        )
+
     # Add one tag to selected gel notes without replacing their other data.
     @app.post("/tags/bulk")
     def add_tag_to_selected():
@@ -452,7 +527,14 @@ def create_app(main_folder: Path) -> Flask:
         settings_path = gel["project_path"] / SETTINGS_FILENAME
         try:
             settings = load_settings(settings_path)
-            annotation = load_annotation(gel["notes_path"], settings)
+            source_id = request.form.get("copy_from", "")
+            annotation = (
+                load_copy_annotation(
+                    app.config["MAIN_FOLDER"], gel, source_id, settings
+                )
+                if source_id
+                else load_annotation(gel["notes_path"], settings)
+            )
             annotation = update_annotation_from_form(
                 request.form, annotation, settings
             )
@@ -497,7 +579,16 @@ def create_app(main_folder: Path) -> Flask:
             )
         try:
             settings = load_settings(settings_path)
-            annotation = load_annotation(gel["notes_path"], settings)
+            copied_from = request.args.get("copy_from") or request.form.get(
+                "copy_from", ""
+            )
+            annotation = (
+                load_copy_annotation(
+                    app.config["MAIN_FOLDER"], gel, copied_from, settings
+                )
+                if copied_from
+                else load_annotation(gel["notes_path"], settings)
+            )
             display_name, annotated = make_display_name(
                 gel, annotation, settings
             )
@@ -507,7 +598,10 @@ def create_app(main_folder: Path) -> Flask:
                 annotated=annotated,
             )
         except ValueError as error_message:
-            abort(500, description=str(error_message))
+            abort(
+                400 if copied_from else 500,
+                description=str(error_message),
+            )
 
         if request.method == "POST":
             try:
@@ -525,6 +619,8 @@ def create_app(main_folder: Path) -> Flask:
             gel=gel,
             annotation=annotation,
             saved=request.args.get("saved") == "yes",
+            defaults_saved=request.args.get("defaults_saved") == "yes",
+            copied_from=request.args.get("copy_from", ""),
             **page_values,
         )
 

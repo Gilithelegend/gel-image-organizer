@@ -75,8 +75,13 @@ load, but the linked-scan data is ignored.
 On the gel page, use the "All lanes" row to set a field in every lane, or
 select lane rows and fill a field with one value or comma-separated values.
 Copy a lane range onto a longer range to repeat the source lanes in order.
-The editable "Add option" controls save new dropdown and band-name choices to
-`gel_settings.json`.
+Select another annotated gel and click "Copy annotation from this gel" to
+prefill the form; this does not save until you click Save. "Save these gel
+values as project defaults" stores the current gel fields and the first lane's
+values in the project settings, then pre-fills new gels. The gel page is
+organized into Gel, Lanes, and Picture sections. First/last lane positions
+are in a collapsed section. Dropdowns end with "Other..." and "Add new
+option..."; the extra text box appears only for Other.
 
 The "Make annotated image" button uses Pillow to create a new PNG beside the
 gel files. It adds a white strip above a copy of the original JPEG, places
@@ -99,8 +104,12 @@ the form fields; a field's `type` controls whether it is text, a number,
 dropdown, checkbox list, or text area. Add or edit an item in an `options`
 array to change a dropdown choice. `lane_fields_by_experiment` lists the lane
 field names shown for each experiment type. The `band_names` section is
-reserved for the later band-annotation phase. Every dropdown includes an
-"other" item and a text box for an unlisted value.
+reserved for the later band-annotation phase. `field_defaults` has `gel` and
+`lane` objects whose keys are field names; project defaults are applied to
+gels that do not yet have an annotation. The button on a gel page saves its
+gel values and first-lane values there. Each field dropdown has "Other..." and
+"Add new option..." as its last choices. Selecting Other reveals a text box
+for an unlisted value.
 
 Notes remain in one JSON file per gel in its project folder, for example:
 

@@ -2,7 +2,9 @@
     {% if field.type == "select" %}
         <select id="{{ field_name }}" name="{{ field_name }}"
                 data-field-key="{{ field_name }}"
-                data-other-input="other_{{ field_name }}">
+                data-field-name="{{ field.name }}"
+                data-other-input="other_{{ field_name }}"
+                data-other-label="other_label_{{ field_name }}">
             <option value="">Choose…</option>
             {% for option in field.options %}
                 <option value="{{ option }}"
@@ -11,18 +13,19 @@
                 </option>
             {% endfor %}
             {% if value and value not in field.options %}
-                <option value="{{ value }}" selected>{{ value }}</option>
+                <option value="__other__" selected>Other...</option>
+            {% else %}
+                <option value="__other__">Other...</option>
             {% endif %}
-            <option value="__other__">other</option>
+            <option value="__add_option__">Add new option...</option>
         </select>
-        <label for="other_{{ field_name }}">Other value</label>
+        <label id="other_label_{{ field_name }}"
+               for="other_{{ field_name }}" class="other-option">Other value</label>
         <input id="other_{{ field_name }}" name="other_{{ field_name }}"
                class="other-option"
                placeholder="Type another value"
                data-field-key="{{ field_name }}"
                {% if value and value not in field.options %}value="{{ value }}"{% endif %}>
-        <button type="button" class="add-option"
-                data-field-name="{{ field.name }}">Add option</button>
     {% elif field.type == "checkboxes" %}
         <fieldset>
             {% for option in field.options %}

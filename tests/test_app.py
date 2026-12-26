@@ -1,9 +1,11 @@
 from io import BytesIO
 import json
 from pathlib import Path
+import re
 
 from app import create_app
 from gel_scanner import scan_gel_folder
+from gel_settings import load_settings
 from PIL import Image
 
 
@@ -20,6 +22,39 @@ def make_test_client():
 # Create a small real JPEG for image-copy tests.
 def write_test_jpeg(image_path):
     Image.new("RGB", (200, 100), "navy").save(image_path, format="JPEG")
+
+
+# Build a valid annotation form with chosen gel and first-lane values.
+def make_annotation_form(settings, details, running_buffer, minicircle):
+    form = {}
+    gel_values = {
+        "details": details,
+        "experiment_type": "S1 time course",
+        "lane_count": "10",
+        "first_lane_position": "8",
+        "last_lane_position": "92",
+        "running_buffer": running_buffer,
+    }
+    for field in settings["gel_fields"]:
+        if field["type"] == "checkboxes":
+            continue
+        form[f"gel_{field['name']}"] = gel_values.get(
+            field["name"],
+            field["options"][0] if field["type"] == "select" else "",
+        )
+    fields_by_name = {
+        field["name"]: field for field in settings["lane_fields"]
+    }
+    for lane_index in range(10):
+        for name in settings["lane_fields_by_experiment"]["S1 time course"]:
+            field = fields_by_name[name]
+            value = ""
+            if lane_index == 0 and name == "minicircle":
+                value = minicircle
+            elif field["type"] == "select":
+                value = field["options"][0]
+            form[f"lane_{lane_index}_{name}"] = value
+    return form
 
 
 # Keep old note values available after installing structured project settings.
@@ -147,6 +182,100 @@ def test_bulk_tags_filters_search_and_export(tmp_path):
     assert b"#rescan; #kinetics" in export.data
 
 
+# Copy another annotated gel into the form without saving its JSON notes.
+def test_copy_annotation_stays_unsaved_until_save(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    write_test_jpeg(project_folder / "LAB 2026-12-25 10h11m12s.jpg")
+    write_test_jpeg(project_folder / "LAB 2026-12-26 10h11m13s.jpg")
+    source_notes = project_folder / "LAB 2026-12-25 10h11m12s.json"
+    source_notes.write_text(
+        json.dumps(
+            {
+                "gel": {
+                    "details": "Copied details",
+                    "experiment_type": "S1 time course",
+                    "lane_count": 10,
+                },
+                "lanes": [{"minicircle": "HA_6"}],
+                "tags": ["source-tag"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    app = create_app(tmp_path)
+    app.config["TESTING"] = True
+    client = app.test_client()
+    client.post(
+        "/project/Project/settings", data={"template": "s1_minicircle.json"}
+    )
+    gels, _ = scan_gel_folder(tmp_path)
+    source_id = next(gel["id"] for gel in gels if "10h11m12s" in gel["time"])
+    target_url = "/gel/Project/LAB%202026-12-26%2010h11m13s"
+    target_notes = project_folder / "LAB 2026-12-26 10h11m13s.json"
+
+    invalid_copy = client.post(target_url, data={"copy_from": "missing"})
+    assert invalid_copy.status_code == 400
+
+    response = client.post(
+        target_url + "/copy", data={"source_gel_id": source_id}
+    )
+    copied_page = client.get(response.headers["Location"])
+
+    assert response.status_code == 302
+    assert copied_page.status_code == 200
+    assert b'value="Copied details"' in copied_page.data
+    assert b'value="source-tag"' in copied_page.data
+    assert b"HA_6" in copied_page.data
+    assert not target_notes.exists()
+    settings = load_settings(project_folder / "gel_settings.json")
+    form = make_annotation_form(settings, "Copied details", "TBE", "HA_6")
+    form["copy_from"] = source_id
+    form["tags"] = "source-tag"
+    saved_response = client.post(response.headers["Location"], data=form)
+    saved_copy = json.loads(target_notes.read_text(encoding="utf-8"))
+    assert saved_response.status_code == 302
+    assert saved_copy["gel"]["details"] == "Copied details"
+    assert saved_copy["lanes"][0]["minicircle"] == "HA_6"
+    assert saved_copy["tags"] == ["source-tag"]
+
+
+# Save field defaults to settings and prefill a new gel without saving its notes.
+def test_save_and_apply_project_defaults(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    write_test_jpeg(project_folder / "LAB 2026-12-25 10h11m12s.jpg")
+    write_test_jpeg(project_folder / "LAB 2026-12-26 10h11m13s.jpg")
+    app = create_app(tmp_path)
+    app.config["TESTING"] = True
+    client = app.test_client()
+    client.post(
+        "/project/Project/settings", data={"template": "s1_minicircle.json"}
+    )
+    settings_path = project_folder / "gel_settings.json"
+    settings = load_settings(settings_path)
+    first_url = "/gel/Project/LAB%202026-12-25%2010h11m12s"
+    first_notes = project_folder / "LAB 2026-12-25 10h11m12s.json"
+    form = make_annotation_form(settings, "Reusable details", "TB", "HA_6")
+
+    response = client.post(first_url + "/defaults", data=form)
+    saved_settings = load_settings(settings_path)
+
+    assert response.status_code == 302
+    assert not first_notes.exists()
+    assert saved_settings["field_defaults"]["gel"]["details"] == "Reusable details"
+    assert saved_settings["field_defaults"]["gel"]["running_buffer"] == "TB"
+    assert saved_settings["field_defaults"]["lane"]["minicircle"] == "HA_6"
+
+    new_page = client.get("/gel/Project/LAB%202026-12-26%2010h11m13s")
+    assert new_page.status_code == 200
+    assert b'value="Reusable details"' in new_page.data
+    assert re.search(rb'value="TB"\s+selected', new_page.data)
+    assert re.search(rb'value="HA_6"\s+selected', new_page.data)
+    assert not (project_folder / "LAB 2026-12-26 10h11m13s.json").exists()
+    assert client.get("/").data.count(b"<td>no</td>") == 2
+
+
 # Show unrecognized files on their own page.
 def test_unrecognized_files_page():
     response = make_test_client().get("/unrecognized")
@@ -205,6 +334,14 @@ def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
     assert b"copy-lanes" in response.data
     assert b"All lanes" in response.data
     assert b"Linked scans" not in response.data
+    assert b"1. Gel" in response.data
+    assert b"2. Lanes" in response.data
+    assert b"3. Picture" in response.data
+    assert b"Copy annotation from this gel" in response.data
+    assert b"Save these gel values as project defaults" in response.data
+    assert b"<summary>First / last lane position</summary>" in response.data
+    assert b"Add new option..." in response.data
+    assert b'class="add-option"' not in response.data
 
     form_data = {
         "gel_details": "LacI looping, buffer test 1",

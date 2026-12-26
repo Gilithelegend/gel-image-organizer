@@ -1,7 +1,14 @@
 // Show the extra text box only when a dropdown's "other" item is selected.
 function updateOtherInput(select) {
-    const input = document.getElementById(select.dataset.otherInput);
-    input.classList.toggle("visible", select.value === "__other__");
+    const show = select.value === "__other__";
+    if (select.dataset.otherInput) {
+        document.getElementById(select.dataset.otherInput)
+            .classList.toggle("visible", show);
+    }
+    if (select.dataset.otherLabel) {
+        document.getElementById(select.dataset.otherLabel)
+            .classList.toggle("visible", show);
+    }
 }
 
 // Add a project tag button's value to the tag box only once.
@@ -16,9 +23,12 @@ function addTag(button) {
 }
 
 // Add one new dropdown choice to the project's JSON settings file.
-async function addOption(button) {
+async function addOption(select) {
+    const previousValue = select.dataset.previousValue || "";
     const option = window.prompt("New dropdown option:");
     if (!option || !option.trim()) {
+        select.value = previousValue;
+        updateOtherInput(select);
         return;
     }
 
@@ -31,28 +41,54 @@ async function addOption(button) {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify({
-                    field: button.dataset.fieldName,
+                    field: select.dataset.fieldName,
                     option: option.trim()
                 })
             }
         );
     } catch (error) {
         window.alert(`The option could not be saved: ${error.message}`);
+        select.value = previousValue;
+        updateOtherInput(select);
         return;
     }
     if (!response.ok) {
-        window.alert("The option could not be saved.");
+        window.alert(`The option could not be saved (HTTP ${response.status}).`);
+        select.value = previousValue;
+        updateOtherInput(select);
         return;
     }
 
     const result = await response.json();
-    const select = button.parentElement.querySelector("select");
-    const item = document.createElement("option");
-    item.value = result.option;
-    item.textContent = result.option;
-    select.add(item, select.querySelector('[value="__other__"]'));
+    const matchingSelects = [...document.querySelectorAll(
+        "select[data-field-name]"
+    )].filter(item => item.dataset.fieldName === select.dataset.fieldName);
+    matchingSelects.forEach(item => {
+        if ([...item.options].some(optionItem =>
+            optionItem.value === result.option
+        )) {
+            return;
+        }
+        const newOption = document.createElement("option");
+        newOption.value = result.option;
+        newOption.textContent = result.option;
+        const otherOption = item.querySelector('[value="__other__"]');
+        const addOptionItem = item.querySelector('[value="__add_option__"]');
+        item.add(newOption, otherOption || addOptionItem);
+    });
     select.value = result.option;
+    select.dataset.previousValue = result.option;
     updateOtherInput(select);
+}
+
+// Handle the two special choices that appear at the end of dropdowns.
+async function changeDropdown(select) {
+    if (select.value === "__add_option__") {
+        await addOption(select);
+        return;
+    }
+    updateOtherInput(select);
+    select.dataset.previousValue = select.value;
 }
 
 // Copy one field's browser controls, including checkboxes and Other values.
@@ -212,14 +248,13 @@ function copyLaneBlock() {
     });
 }
 
-document.querySelectorAll("select[data-other-input]").forEach(select => {
+document.querySelectorAll("select[data-field-name]").forEach(select => {
+    select.dataset.previousValue = select.value;
     updateOtherInput(select);
-    select.addEventListener("change", () => updateOtherInput(select));
+    select.addEventListener("change", () => changeDropdown(select));
 });
 document.querySelectorAll(".tag-choice")
     .forEach(button => button.addEventListener("click", () => addTag(button)));
-document.querySelectorAll(".add-option")
-    .forEach(button => button.addEventListener("click", () => addOption(button)));
 document.getElementById("fill-series")
     ?.addEventListener("click", fillSeries);
 document.getElementById("copy-lanes")

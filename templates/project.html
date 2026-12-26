@@ -13,12 +13,11 @@
         {% for category, names in current_settings.band_names.items() %}
             <div>
                 <label>{{ category }}
-                    <select>
+                    <select data-field-name="band_names:{{ category }}">
                         {% for name in names %}<option>{{ name }}</option>{% endfor %}
+                        <option value="__add_option__">Add new option...</option>
                     </select>
                 </label>
-                <button type="button" class="add-option"
-                        data-field-name="band_names:{{ category }}">Add band name</button>
             </div>
         {% endfor %}
     {% else %}

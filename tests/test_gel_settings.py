@@ -29,6 +29,10 @@ def test_copy_project_settings_template(tmp_path):
     assert "library PCR check" in settings["experiment_types"]
     assert settings["defaults"]["thickness_mm"] == 1
     assert "linked_scan_types" not in settings
+    settings["linked_scan_types"] = ["old relationship"]
+    legacy_settings_path = tmp_path / "old-settings.json"
+    legacy_settings_path.write_text(json.dumps(settings), encoding="utf-8")
+    assert "linked_scan_types" not in load_settings(legacy_settings_path)
     empty_annotation = load_annotation(tmp_path / "new-gel.json", settings)
     assert make_display_name(
         {"date": "2026-11-19", "time": "16h32m34s"},
@@ -71,6 +75,47 @@ def test_parse_tags():
         "rescan",
         "best-gel",
     ]
+
+
+# Use project field defaults for a new annotation without overwriting old lanes.
+def test_project_field_defaults(tmp_path):
+    settings = load_settings(TEMPLATES / "s1_minicircle.json")
+    settings["field_defaults"] = {
+        "gel": {"details": "Project default", "running_buffer": "TB"},
+        "lane": {"minicircle": "HA_5", "time_min": "3"},
+    }
+
+    new_annotation = load_annotation(tmp_path / "new.json", settings)
+
+    assert new_annotation["gel"]["details"] == "Project default"
+    assert new_annotation["gel"]["running_buffer"] == "TB"
+    assert all(
+        lane["minicircle"] == "HA_5" and lane["time_min"] == "3"
+        for lane in new_annotation["lanes"]
+    )
+
+    old_notes = tmp_path / "old.json"
+    old_notes.write_text(
+        json.dumps(
+            {
+                "gel": {"lane_count": 10, "details": "Saved details"},
+                "lanes": [{"minicircle": "HA_6"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    old_annotation = load_annotation(old_notes, settings)
+    assert old_annotation["gel"]["details"] == "Saved details"
+    assert old_annotation["lanes"][0]["minicircle"] == "HA_6"
+    assert "time_min" not in old_annotation["lanes"][0]
+
+    old_title_notes = tmp_path / "old-title.json"
+    old_title_notes.write_text(
+        json.dumps({"title": "Old saved title"}),
+        encoding="utf-8",
+    )
+    old_title = load_annotation(old_title_notes, settings)
+    assert old_title["gel"]["details"] == "Old saved title"
 
 
 # Keep old lane values in notes, but export only fields still configured.
