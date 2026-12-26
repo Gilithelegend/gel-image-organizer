@@ -529,7 +529,8 @@ original preview and files beside the structured annotation form and any
 existing annotated copy. It renders configured gel fields, project tag
 buttons, visibility controls, and one settings-driven row per lane. Its three
 numbered sections are Gel, Lanes, and Picture. Save is available beside Name
-and in a fixed bottom bar. The Picture section has an explicit Add band mode,
+without stretching the Name field across the row, and in a fixed bottom bar.
+The Picture section has an explicit Add band mode,
 a crosshair and mouse guide, a percentage-positioned overlay, and a table for
 settings-based names and lane checkboxes. A user can drag lines, highlight a
 line from its table row, or remove a band; clicking the picture outside Add
@@ -724,6 +725,11 @@ checks that the image is served from its original filesystem path.
 
 This test requests a gel with a regular PNG scanner file and checks that the
 preview route serves it as a PNG.
+
+#### `test_top_save_stays_next_to_name()`
+
+This test checks that the Name field and its Save button remain in the same
+row without a flex rule stretching the field.
 
 #### `test_legacy_notes_remain_visible(tmp_path)`
 

@@ -132,6 +132,18 @@ def test_legacy_notes_remain_visible(tmp_path):
     assert b"annotations.js?v=3" in response.data
 
 
+# Keep the Name save button immediately after its input.
+def test_top_save_stays_next_to_name():
+    response = make_test_client().get(
+        "/gel/Project%20A/AFEK%202026-12-23%2015h29m01s"
+    )
+    page = response.get_data(as_text=True)
+
+    assert response.status_code == 200
+    assert page.index('id="gel_details"') < page.index('id="top-save"')
+    assert ".gel-name-row .gel-field { flex: 0 1 auto; }" in page
+
+
 # Show gels newest first with automatic names and separate scan metadata.
 def test_gel_list_shows_gels_and_default_sort():
     response = make_test_client().get("/")

@@ -176,7 +176,8 @@ with edits; after a save it briefly shows Saved. The generated copy shows band
 ticks and names in a white margin to the right of the gel; it does not draw a
 line over the source image. You can upload your own PNG or JPG to replace that
 app-owned `<gel name>.annotated.png` copy. The list scanner recognizes the
-generated copy as belonging to its gel.
+generated copy as belonging to its gel. The Name field does not stretch
+across the page, so its Save button stays directly beside it.
 
 ## Project settings
 
