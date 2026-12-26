@@ -9,6 +9,7 @@
         th, td { border-bottom: 1px solid #ccc; padding: 0.6rem; text-align: left; }
         img { max-height: 70px; max-width: 120px; }
         form { margin-bottom: 1rem; }
+        tr.hidden-gel { color: #777; background: #eee; }
     </style>
 </head>
 <body>
@@ -59,6 +60,16 @@
                 </option>
             {% endfor %}
         </select>
+        <label for="label">Label:</label>
+        <select id="label" name="label">
+            <option value="">All labels</option>
+            {% for item in labels %}
+                <option value="{{ item }}"
+                    {% if item == selected_label %}selected{% endif %}>
+                    {{ item }}
+                </option>
+            {% endfor %}
+        </select>
         <label for="tag">Tag:</label>
         <select id="tag" name="tag">
             <option value="">All tags</option>
@@ -78,11 +89,19 @@
                 Project
             </option>
         </select>
+        <label for="show-hidden">
+            <input id="show-hidden" name="show_hidden" value="yes"
+                   type="checkbox" {% if show_hidden %}checked{% endif %}>
+            Show hidden gels
+        </label>
         <button type="submit">Apply</button>
     </form>
 
     {% if gels %}
         <form method="post" action="{{ url_for('add_tag_to_selected') }}">
+            {% if show_hidden %}
+                <input type="hidden" name="show_hidden" value="yes">
+            {% endif %}
             <table>
                 <thead>
                     <tr>
@@ -100,7 +119,7 @@
                 </thead>
                 <tbody>
                     {% for gel in gels %}
-                        <tr>
+                        <tr {% if gel.hidden %}class="hidden-gel"{% endif %}>
                             <td>
                                 <input type="checkbox" name="gel_ids"
                                        value="{{ gel.id }}"
@@ -118,6 +137,9 @@
                                 <a href="{{ url_for('gel_detail', gel_id=gel.id) }}">
                                     {{ gel.display_name }}
                                 </a>
+                                {% if gel.hidden %}
+                                    <strong class="hidden-mark">hidden</strong>
+                                {% endif %}
                             </td>
                             <td>{{ gel.original_filename }}</td>
                             <td>{{ gel.project }}</td>
@@ -139,6 +161,14 @@
             <label for="bulk-tag">Add tag to selected gels:</label>
             <input id="bulk-tag" name="tag" placeholder="tag-name" required>
             <button type="submit">Add tag</button>
+            <button type="submit"
+                    formaction="{{ url_for('hide_selected_gels') }}"
+                    formnovalidate>Hide selected gels</button>
+            {% if show_hidden %}
+                <button type="submit"
+                        formaction="{{ url_for('unhide_selected_gels') }}"
+                        formnovalidate>Unhide selected gels</button>
+            {% endif %}
         </form>
     {% else %}
         <p>No gels found.</p>

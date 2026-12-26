@@ -42,6 +42,7 @@
   "lane_fields": [
     {"name": "lane_role", "label": "Lane role", "type": "select", "options": ["sample", "no-enzyme control", "water control", "ladder", "empty"]},
     {"name": "minicircle", "label": "Minicircle", "type": "select", "options": ["HA_5", "HA_6", "HA_HIGH24", "HA_LOW24", "HA_6_nick", "pool of four"]},
+    {"name": "minicircle_label", "label": "Minicircle label", "type": "select", "options": ["unlabeled", "fluorescein-labeled"]},
     {"name": "circle_size", "label": "Circle size", "type": "select", "options": ["110 bp", "105 bp"]},
     {"name": "dna_concentration_nm", "label": "DNA concentration in reaction (nM)", "type": "number"},
     {"name": "enzyme", "label": "Enzyme", "type": "select", "options": ["none", "S1", "Nt.AlwI"]},
@@ -55,16 +56,16 @@
     {"name": "clean_up", "label": "Clean-up", "type": "select", "options": ["yes", "no"]}
   ],
   "default_lane_fields": [
-    "lane_role", "minicircle", "circle_size", "dna_concentration_nm",
+    "lane_role", "minicircle", "minicircle_label", "circle_size", "dna_concentration_nm",
     "enzyme", "s1_dilution", "final_dilution", "time_min"
   ],
   "lane_fields_by_experiment": {
-    "S1 titration": ["lane_role", "minicircle", "circle_size", "dna_concentration_nm", "enzyme", "s1_dilution", "final_dilution", "time_min"],
-    "S1 time course": ["lane_role", "minicircle", "circle_size", "dna_concentration_nm", "enzyme", "s1_dilution", "final_dilution", "time_min"],
-    "S1 single time point": ["lane_role", "minicircle", "circle_size", "dna_concentration_nm", "enzyme", "s1_dilution", "final_dilution", "time_min"],
-    "nick control": ["lane_role", "minicircle", "circle_size", "dna_concentration_nm", "enzyme", "s1_dilution", "final_dilution", "time_min"],
-    "gel purification": ["lane_role", "minicircle", "circle_size", "dna_concentration_nm", "enzyme", "s1_dilution", "final_dilution", "time_min"],
-    "other": ["lane_role", "minicircle", "circle_size", "dna_concentration_nm", "enzyme", "s1_dilution", "final_dilution", "time_min"],
+    "S1 titration": ["lane_role", "minicircle", "minicircle_label", "circle_size", "dna_concentration_nm", "enzyme", "s1_dilution", "final_dilution", "time_min"],
+    "S1 time course": ["lane_role", "minicircle", "minicircle_label", "circle_size", "dna_concentration_nm", "enzyme", "s1_dilution", "final_dilution", "time_min"],
+    "S1 single time point": ["lane_role", "minicircle", "minicircle_label", "circle_size", "dna_concentration_nm", "enzyme", "s1_dilution", "final_dilution", "time_min"],
+    "nick control": ["lane_role", "minicircle", "minicircle_label", "circle_size", "dna_concentration_nm", "enzyme", "s1_dilution", "final_dilution", "time_min"],
+    "gel purification": ["lane_role", "minicircle", "minicircle_label", "circle_size", "dna_concentration_nm", "enzyme", "s1_dilution", "final_dilution", "time_min"],
+    "other": ["lane_role", "minicircle", "minicircle_label", "circle_size", "dna_concentration_nm", "enzyme", "s1_dilution", "final_dilution", "time_min"],
     "library PCR check": ["lane_role", "template", "dilution", "pcr_cycles", "index_pair", "clean_up"]
   },
   "band_names": {

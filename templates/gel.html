@@ -29,10 +29,17 @@
     <p><a href="{{ url_for('gel_list') }}">Back to gels</a></p>
     <h1>{{ gel.display_name }}</h1>
     <p>Original file: {{ gel.original_filename }}</p>
+    {% if gel.hidden %}<p><strong>hidden</strong></p>{% endif %}
+    <form method="post"
+          action="{{ url_for('toggle_gel_visibility', gel_id=gel.id) }}">
+        <button type="submit">
+            {{ "Unhide this gel" if gel.hidden else "Hide this gel" }}
+        </button>
+    </form>
     <details>
         <summary>Previous notes</summary>
         {% for key, value in annotation.items() %}
-            {% if key not in ["title", "gel", "lanes", "tags"] %}
+            {% if key not in ["title", "gel", "lanes", "tags", "hidden"] %}
                 <p><strong>{{ key }}</strong>: {{ value | tojson }}</p>
             {% endif %}
         {% else %}
@@ -107,18 +114,6 @@
                     <input id="series-values" placeholder="Values separated by commas">
                     <button type="button" id="fill-series">Fill series</button>
                     <p>Select lane rows using the first column.</p>
-                    <label>Copy lanes from
-                        <input id="copy-start" type="number" min="1" value="1">
-                        to
-                        <input id="copy-end" type="number" min="1" value="5">
-                    </label>
-                    <label>onto lanes
-                        <input id="paste-start" type="number" min="1" value="6">
-                        to
-                        <input id="paste-end" type="number" min="1"
-                               value="{{ lanes | length }}">
-                    </label>
-                    <button type="button" id="copy-lanes">Copy lane block</button>
                 </div>
                 <div class="lane-table-wrap">
                     <table>

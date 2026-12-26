@@ -132,11 +132,30 @@ def test_removed_lane_fields_stay_loaded_but_are_not_exported(tmp_path):
 
     assert removed_fields.isdisjoint(configured_fields)
     assert "time_min" in configured_fields
+    lane_field_names = [field["name"] for field in settings["lane_fields"]]
+    assert lane_field_names.index("minicircle_label") == (
+        lane_field_names.index("minicircle") + 1
+    )
+    minicircle_label = next(
+        field
+        for field in settings["lane_fields"]
+        if field["name"] == "minicircle_label"
+    )
+    assert minicircle_label["options"] == [
+        "unlabeled",
+        "fluorescein-labeled",
+    ]
     for fields in [
         settings["default_lane_fields"],
         *settings["lane_fields_by_experiment"].values(),
     ]:
         assert removed_fields.isdisjoint(fields)
+        if "minicircle" in fields:
+            assert fields.index("minicircle_label") == (
+                fields.index("minicircle") + 1
+            )
+        else:
+            assert "minicircle_label" not in fields
 
     notes_path = tmp_path / "gel.json"
     old_lane = {
@@ -152,6 +171,7 @@ def test_removed_lane_fields_stay_loaded_but_are_not_exported(tmp_path):
         encoding="utf-8",
     )
     annotation = load_annotation(notes_path, settings)
+    assert annotation["lanes"][0].get("minicircle_label", "") == ""
     gel = {
         "date": "2026-11-19",
         "time": "16h32m34s",
@@ -166,7 +186,9 @@ def test_removed_lane_fields_stay_loaded_but_are_not_exported(tmp_path):
 
     assert all(f"lane_{name}" not in headers for name in removed_fields)
     assert "lane_time_min" in headers
+    assert "lane_minicircle_label" in headers
     assert rows[0]["lane_time_min"] == "3"
+    assert rows[0]["lane_minicircle_label"] == ""
     assert all(annotation["lanes"][0][name] == old_lane[name] for name in removed_fields)
 
 

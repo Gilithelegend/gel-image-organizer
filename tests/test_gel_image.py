@@ -49,3 +49,16 @@ def test_make_sample_lane_label():
 # Use the selected role instead of sample details for control lanes.
 def test_make_control_lane_label():
     assert make_lane_label({"lane_role": "water control"}, 3) == "water control"
+
+
+# Mark fluorescein-labeled samples after their minicircle name.
+def test_make_fluorescein_lane_label():
+    assert make_lane_label(
+        {
+            "lane_role": "sample",
+            "minicircle": "HA_5",
+            "minicircle_label": "fluorescein-labeled",
+            "enzyme": "S1",
+        },
+        1,
+    ) == "HA_5 (F) S1"

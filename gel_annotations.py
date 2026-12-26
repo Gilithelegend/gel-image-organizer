@@ -81,6 +81,8 @@ def load_annotation(notes_path: Path, settings: dict | None = None) -> dict:
         or not all(isinstance(lane, dict) for lane in lanes)
     ):
         raise ValueError("Gel annotations and lanes must have valid JSON shapes.")
+    if "hidden" in annotation and not isinstance(annotation["hidden"], bool):
+        raise ValueError("The hidden mark must be true or false.")
     annotation.pop("linked_scans", None)
     annotation["tags"] = normalize_saved_tags(annotation.get("tags", []))
     saved_title = annotation.get("title", "")
@@ -134,6 +136,31 @@ def add_tag_to_notes(notes_path: Path, tag: str) -> None:
     if tag not in tags:
         tags.append(tag)
     annotation["tags"] = tags
+    save_annotation(notes_path, annotation)
+
+
+# Change only the hidden mark in the gel's notes JSON file.
+def set_gel_hidden(notes_path: Path, hidden: bool) -> None:
+    if notes_path.suffix.lower() != ".json":
+        raise ValueError("Hidden marks must be stored in a JSON notes file.")
+    if notes_path.is_symlink():
+        raise ValueError("Refusing to write through a symlink.")
+    if notes_path.exists():
+        with notes_path.open(encoding="utf-8") as notes_file:
+            annotation = json.load(notes_file)
+        if not isinstance(annotation, dict):
+            raise ValueError("The annotations file must contain a JSON object.")
+    else:
+        annotation = {}
+
+    if hidden and annotation.get("hidden") is True:
+        return
+    if not hidden and "hidden" not in annotation:
+        return
+    if hidden:
+        annotation["hidden"] = True
+    else:
+        annotation.pop("hidden", None)
     save_annotation(notes_path, annotation)
 
 
@@ -196,7 +223,7 @@ def make_display_name(
     legacy_notes = any(
         value not in ("", None, [])
         for key, value in annotation.items()
-        if key not in {"title", "gel", "lanes"}
+        if key not in {"title", "gel", "lanes", "hidden"}
     )
     annotated = bool(
         details_saved
@@ -258,6 +285,15 @@ def make_export_rows(
             if settings is not None
             else None
         )
+        visible_lane_fields = (
+            settings["lane_fields_by_experiment"].get(
+                annotation["gel"].get("experiment_type", ""),
+                settings["default_lane_fields"],
+            )
+            if settings is not None
+            else []
+        )
+        lane_field_names.update(visible_lane_fields)
         if annotation["lanes"]:
             for lane in annotation["lanes"]:
                 lane_field_names.update(
@@ -267,7 +303,9 @@ def make_export_rows(
                     or name in configured_lane_fields
                 )
         legacy_field_names.update(
-            key for key in annotation if key not in {"gel", "lanes", "tags"}
+            key
+            for key in annotation
+            if key not in {"gel", "lanes", "tags", "hidden"}
         )
 
     fixed_fields = [
@@ -292,6 +330,14 @@ def make_export_rows(
             {field["name"] for field in settings["lane_fields"]}
             if settings is not None
             else None
+        )
+        visible_lane_fields = (
+            settings["lane_fields_by_experiment"].get(
+                annotation["gel"].get("experiment_type", ""),
+                settings["default_lane_fields"],
+            )
+            if settings is not None
+            else []
         )
         lanes = annotation["lanes"] or [{}]
         for lane_number, lane in enumerate(lanes, start=1):
@@ -328,6 +374,12 @@ def make_export_rows(
                     for name, value in lane.items()
                     if configured_lane_fields is None
                     or name in configured_lane_fields
+                }
+            )
+            row.update(
+                {
+                    f"lane_{name}": lane.get(name, "")
+                    for name in visible_lane_fields
                 }
             )
             rows.append(row)

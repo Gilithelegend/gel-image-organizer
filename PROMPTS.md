@@ -328,6 +328,53 @@ Also:
 - Annotations I already saved must still load.
 Update the tests, README.md, EXPLAIN.md and PROMPTS.md, then commit and push.
 
+## Follow-up: minicircle label and hidden gels
+
+Two changes. Do both, then run all tests, update README.md, EXPLAIN.md and
+PROMPTS.md, and commit and push once at the end.
+
+CHANGE 1: add one lane field to the S1 minicircle settings
+
+  Name: Minicircle label
+  Choices: unlabeled / fluorescein-labeled
+
+Put it right after the "Minicircle" field, for every experiment type that
+shows the Minicircle field.
+
+Add it in two places:
+1. settings_templates/s1_minicircle.json in the repo.
+2. The copy my project already uses:
+   /Users/gilithelegend/Desktop/Geli/S1_110bp_minicircle_gels/gel_settings.json
+   Change only that settings file there. Do not touch any image or notes file.
+
+Also:
+- CSV export: add a column for it.
+- Annotated image: when a lane is fluorescein-labeled, add "(F)" after
+  the minicircle name in the lane label.
+- List page: add a "Label" filter next to the Minicircle filter.
+- Annotations I already saved must still load, with this field empty.
+
+CHANGE 2: remove "Copy lane block"
+
+Remove the "Copy lane block" feature from the gel page: the four boxes,
+the button, and its JavaScript and tests. Keep "Fill series" and the
+"All lanes" row. Move the hint "Select lane rows using the first column"
+so it sits directly under the Fill series controls. Add a way to hide gels from the list. Never delete, move or rename any
+image file.
+
+1. List page: next to "Add tag to selected gels", add a button
+   "Hide selected gels". It marks every ticked gel as hidden.
+2. Store the hidden mark in the gel's own JSON notes file
+   ("hidden": true). Change nothing else in the notes.
+3. Hidden gels do not appear in the list, the filters, the search or the
+   CSV export.
+4. Add a "Show hidden gels" tick box next to the filters. When ticked,
+   hidden gels are listed too, shown in grey with a "hidden" mark, and I
+   can select them and click "Unhide selected gels".
+5. Gel page: a "Hide this gel" / "Unhide this gel" button.
+
+Update the tests, README.md, EXPLAIN.md and PROMPTS.md, then commit and push.
+
 ## Follow-up: make annotation faster
 
 The annotation form is too slow and confusing to fill in. Make the changes

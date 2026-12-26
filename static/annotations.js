@@ -173,81 +173,6 @@ function fillSeries() {
     });
 }
 
-// Save the controls from one lane so overlapping copies do not cascade.
-function captureLaneValues(row) {
-    const values = {};
-    row.querySelectorAll("[data-field-key]").forEach(control => {
-        const fieldName = control.dataset.fieldKey.replace(/^lane_\d+_/, "");
-        values[fieldName] ??= [];
-        values[fieldName].push({
-            value: control.value,
-            checked: control.checked,
-            type: control.type
-        });
-    });
-    return values;
-}
-
-// Apply one saved lane's field values to another lane.
-function applyLaneValues(row, values) {
-    const laneIndex = row.dataset.laneIndex;
-    Object.entries(values).forEach(([fieldName, sourceControls]) => {
-        const targetControls = [...row.querySelectorAll("[data-field-key]")]
-            .filter(control => control.dataset.fieldKey ===
-                `lane_${laneIndex}_${fieldName}`);
-        if (sourceControls[0]?.type === "checkbox") {
-            const checkedValues = new Set(
-                sourceControls.filter(control => control.checked)
-                    .map(control => control.value)
-            );
-            targetControls.forEach(control => {
-                control.checked = checkedValues.has(control.value);
-            });
-        } else {
-            sourceControls.forEach((control, index) => {
-                if (targetControls[index]) {
-                    targetControls[index].value = control.value;
-                }
-            });
-        }
-        targetControls.filter(control => control.tagName === "SELECT")
-            .forEach(updateOtherInput);
-    });
-}
-
-// Copy a source lane range repeatedly into an inclusive target range.
-function copyLaneBlock() {
-    const sourceStart = Number(document.getElementById("copy-start").value);
-    const sourceEnd = Number(document.getElementById("copy-end").value);
-    const targetStart = Number(document.getElementById("paste-start").value);
-    const targetEnd = Number(document.getElementById("paste-end").value);
-    const rows = [...document.querySelectorAll("tr[data-lane-index]")];
-    if (![sourceStart, sourceEnd, targetStart, targetEnd]
-        .every(Number.isInteger)) {
-        window.alert("Lane numbers must be whole numbers.");
-        return;
-    }
-    if (sourceStart < 1 || sourceEnd < sourceStart) {
-        window.alert("The source range must start at or before its end.");
-        return;
-    }
-    if (targetStart < 1 || targetEnd < targetStart) {
-        window.alert("The target range must start at or before its end.");
-        return;
-    }
-    if (sourceEnd > rows.length || targetEnd > rows.length) {
-        window.alert(`Lane ranges must stay between 1 and ${rows.length}.`);
-        return;
-    }
-
-    const sourceLanes = rows.slice(sourceStart - 1, sourceEnd)
-        .map(captureLaneValues);
-    rows.slice(targetStart - 1, targetEnd).forEach((target, index) => {
-        applyLaneValues(target, sourceLanes[index % sourceLanes.length]);
-        target.querySelector(".lane-select").checked = false;
-    });
-}
-
 document.querySelectorAll("select[data-field-name]").forEach(select => {
     select.dataset.previousValue = select.value;
     updateOtherInput(select);
@@ -257,8 +182,6 @@ document.querySelectorAll(".tag-choice")
     .forEach(button => button.addEventListener("click", () => addTag(button)));
 document.getElementById("fill-series")
     ?.addEventListener("click", fillSeries);
-document.getElementById("copy-lanes")
-    ?.addEventListener("click", copyLaneBlock);
 document.querySelectorAll(".all-lanes-row [data-field-key]")
     .forEach(control => {
         control.addEventListener("change", () => fillAllLanes(control));

@@ -53,9 +53,11 @@ The main page shows preview, display name, original file, project, date,
 channel, experiment type, tags, and annotation status. The display name links
 to the gel page; before a gel is annotated, its scanner time is the link text.
 The project is plain text. Search display names, minicircle names, saved notes,
-and tags. Filter by project, date, experiment type, minicircle, and tag. Click
-a tag to show gels with that tag. If there is no preview, the page explains
-that a JPEG or TIF must be exported from the imager software.
+and tags. Filter by project, date, experiment type, minicircle, label, and tag.
+Click a tag to show gels with that tag. By default, hidden gels are excluded
+from the list, filter choices, search results, and CSV export. Check "Show
+hidden gels" to include them in the list and filtering, displayed in grey with
+a hidden mark; CSV export still omits them.
 
 Open a gel to see its original filename under the display name, plus scan
 date, time, and imaging channel from its filename. The gel-level fields
@@ -63,28 +65,36 @@ describe experiment type, gel and run conditions, stain,
 lane count, loading dye, ladder, quality flags, post-run work, notebook page,
 conclusion, next step, and lane-label positions. A lane table provides a row
 for every lane and shows the fields selected by the experiment type, including
-sample identity, enzyme, dilution, and time. The S1 minicircle template does
-not include Prep batch, S1 stock, Replicate, Exclude from analysis, or
-Exclusion reason; values saved in older notes remain loadable but are not
-included in CSV exports. The Tags box accepts space- or comma-separated words,
-with or without `#`; saved tags are lowercase and omit `#`. Click a project
-tag button to add it. The list also lets you add one tag to several selected
-gels without changing their other notes.
+sample identity, enzyme, dilution, and time. S1 minicircle lanes also include
+a Minicircle label choice; fluorescein-labeled lanes get "(F)" after the
+minicircle name in annotated-image labels. Older annotations load with this
+new field blank. The S1 minicircle template does not include Prep batch, S1
+stock, Replicate, Exclude from analysis, or Exclusion reason; values saved in
+older notes remain loadable but are not included in CSV exports. The Tags box
+accepts space- or comma-separated words, with or without `#`; saved tags are
+lowercase and omit `#`. Click a project tag button to add it. The list also
+lets you add one tag to several selected gels without changing their other
+notes. "Hide this gel" or the bulk hide button stores only `hidden: true` in
+the gel's notes JSON; unhiding removes that mark without changing the other
+notes.
 
 Export all annotations from the list page to a CSV with one row per lane, the
-original filenames, and tags. Older notes that contain linked scans still
-load, but the linked-scan data is ignored.
+original filenames, tags, and the configured lane fields for each experiment.
+This includes the Minicircle label column, which is blank when an older note
+does not have a saved label. Older notes that contain linked scans still load,
+but the linked-scan data is ignored.
 
 On the gel page, use the "All lanes" row to set a field in every lane, or
 select lane rows and fill a field with one value or comma-separated values.
-Copy a lane range onto a longer range to repeat the source lanes in order.
 Select another annotated gel and click "Copy annotation from this gel" to
 prefill the form; this does not save until you click Save. "Save these gel
 values as project defaults" stores the current gel fields and the first lane's
 values in the project settings, then pre-fills new gels. The gel page is
 organized into Gel, Lanes, and Picture sections. First/last lane positions
 are in a collapsed section. Dropdowns end with "Other..." and "Add new
-option..."; the extra text box appears only for Other.
+option..."; the extra text box appears only for Other. The S1 template places
+Minicircle label just after Minicircle for experiments that show Minicircle.
+Its choices are `unlabeled` and `fluorescein-labeled`.
 
 If a gel has no JPEG preview but has a regular `.tif`, Pillow creates a small
 JPEG preview in the hidden `.gel-image-organizer-preview-cache` folder. This

@@ -108,6 +108,7 @@ def test_gel_list_shows_gels_and_default_sort():
         page.index("<th>Original file</th>")
         < page.index("<th>Project</th>")
     )
+    assert page.index('id="minicircle"') < page.index('id="label"')
     normalized_page = " ".join(page.split())
     assert (
         '<a href="/gel/Project%20B/LAB%202026-12-24%2009h10m11s"> '
@@ -187,6 +188,122 @@ def test_bulk_tags_filters_search_and_export(tmp_path):
     assert "tags" in headers
     assert "linked_scans" not in headers
     assert b"#rescan; #kinetics" in export.data
+
+
+# Hide gels from the list and export, then reveal and unhide them safely.
+def test_hidden_gels_are_excluded_and_can_be_shown(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    hidden_filename = "LAB 2026-12-25 10h11m12s.jpg"
+    visible_filename = "LAB 2026-12-26 10h11m13s.jpg"
+    hidden_image = project_folder / hidden_filename
+    visible_image = project_folder / visible_filename
+    write_test_jpeg(hidden_image)
+    write_test_jpeg(visible_image)
+    image_bytes = (hidden_image.read_bytes(), visible_image.read_bytes())
+    hidden_notes_path = project_folder / "LAB 2026-12-25 10h11m12s.json"
+    original_notes = {
+        "gel": {
+            "details": "Hidden target",
+            "experiment_type": "S1 time course",
+            "lane_count": 10,
+        },
+        "lanes": [
+            {"minicircle": "HA_6", "minicircle_label": "fluorescein-labeled"}
+        ],
+        "tags": ["secret"],
+        "conclusion": "Keep these notes.",
+    }
+    hidden_notes_path.write_text(
+        json.dumps(original_notes), encoding="utf-8"
+    )
+    app = create_app(tmp_path)
+    app.config["TESTING"] = True
+    client = app.test_client()
+    client.post(
+        "/project/Project/settings", data={"template": "s1_minicircle.json"}
+    )
+    gels, _ = scan_gel_folder(tmp_path)
+    hidden_id = next(gel["id"] for gel in gels if hidden_filename in gel["files"])
+    gel_url = "/gel/Project/LAB%202026-12-25%2010h11m12s"
+
+    hide_response = client.post(
+        "/gels/hide", data={"gel_ids": hidden_id}
+    )
+    hidden_notes = json.loads(hidden_notes_path.read_text(encoding="utf-8"))
+    default_list = client.get("/").get_data(as_text=True)
+    hidden_search = client.get("/?search=secret").get_data(as_text=True)
+    hidden_label_filter = client.get(
+        "/?label=fluorescein-labeled"
+    ).get_data(as_text=True)
+    unlabeled_filter = client.get("/?label=unlabeled").get_data(as_text=True)
+    export = client.get("/export.csv")
+
+    assert hide_response.status_code == 302
+    assert hidden_notes == {**original_notes, "hidden": True}
+    assert "Hidden-target" not in default_list
+    assert "Hidden-target" not in hidden_search
+    assert '<option value="secret"' not in hidden_search
+    assert "fluorescein-labeled" not in hidden_label_filter
+    assert visible_filename in unlabeled_filter
+    assert hidden_filename not in unlabeled_filter
+    assert hidden_filename.encode() not in export.data
+    assert b"lane_minicircle_label" in export.data
+
+    visible_hidden_list = client.get("/?show_hidden=yes").get_data(as_text=True)
+    assert "Hidden-target" in visible_hidden_list
+    assert 'class="hidden-gel"' in visible_hidden_list
+    assert "<strong class=\"hidden-mark\">hidden</strong>" in visible_hidden_list
+    assert "Unhide selected gels" in visible_hidden_list
+    filtered_hidden_list = client.get(
+        "/?show_hidden=yes&label=fluorescein-labeled"
+    ).get_data(as_text=True)
+    assert "Hidden-target" in filtered_hidden_list
+
+    unhide_response = client.post(
+        "/gels/unhide",
+        data={"gel_ids": hidden_id, "show_hidden": "yes"},
+    )
+    assert unhide_response.status_code == 302
+    assert json.loads(hidden_notes_path.read_text(encoding="utf-8")) == original_notes
+
+    gel_page = client.get(gel_url).get_data(as_text=True)
+    assert "Hide this gel" in gel_page
+    client.post(gel_url + "/visibility")
+    hidden_page = client.get(gel_url).get_data(as_text=True)
+    assert "Unhide this gel" in hidden_page
+    assert json.loads(hidden_notes_path.read_text(encoding="utf-8")) == {
+        **original_notes,
+        "hidden": True,
+    }
+    client.post(gel_url + "/visibility")
+    assert json.loads(hidden_notes_path.read_text(encoding="utf-8")) == original_notes
+    assert (hidden_image.read_bytes(), visible_image.read_bytes()) == image_bytes
+
+
+# Hiding an unannotated gel creates only its hidden mark, not a fake annotation.
+def test_hiding_unannotated_gel_only_adds_hidden_mark(tmp_path):
+    project_folder = tmp_path / "Project"
+    project_folder.mkdir()
+    filename = "LAB 2026-12-25 10h11m12s.jpg"
+    write_test_jpeg(project_folder / filename)
+    client = create_app(tmp_path).test_client()
+    gels, _ = scan_gel_folder(tmp_path)
+
+    response = client.post("/gels/hide", data={"gel_ids": gels[0]["id"]})
+    notes = json.loads(
+        (project_folder / "LAB 2026-12-25 10h11m12s.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    default_list = client.get("/").get_data(as_text=True)
+    shown_list = client.get("/?show_hidden=yes").get_data(as_text=True)
+
+    assert response.status_code == 302
+    assert notes == {"hidden": True}
+    assert filename not in default_list
+    assert "10h11m12s" in shown_list
+    assert "<td>no</td>" in shown_list
 
 
 # Copy another annotated gel into the form without saving its JSON notes.
@@ -361,8 +478,8 @@ def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
     assert response.status_code == 200
     assert b"no preview" not in response.data
     assert b"fill-series" in response.data
-    assert b"copy-lanes" in response.data
     assert b"All lanes" in response.data
+    assert b"Hide this gel" in response.data
     assert b"Linked scans" not in response.data
     assert b"1. Gel" in response.data
     assert b"2. Lanes" in response.data
@@ -373,6 +490,11 @@ def test_gel_page_saves_annotation_and_exports_csv(tmp_path):
     assert b"Add new option..." in response.data
     assert b'class="add-option"' not in response.data
     assert b"Original file: LAB 2026-12-25 10h11m12s.jpg" in response.data
+    assert (
+        response.data.index(b'id="fill-series"')
+        < response.data.index(b"Select lane rows using the first column")
+        < response.data.index(b'class="lane-table-wrap"')
+    )
 
     form_data = {
         "gel_details": "LacI looping, buffer test 1",

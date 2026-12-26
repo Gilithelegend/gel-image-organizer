@@ -138,7 +138,8 @@ This function reads the per-gel JSON, merges configured defaults, and ensures
 there is one lane record per lane. It preserves prior note keys and carries an
 older title into the Details field, while the gel page keeps other legacy
 notes visible in a Previous notes section. Old linked-scan data is ignored,
-and new gels receive the project's lane defaults.
+the hidden mark remains separate from annotation status, and new gels receive
+the project's lane defaults.
 
 #### `parse_tags(value)`
 
@@ -154,6 +155,11 @@ normalized lowercase tag words.
 
 This function adds one tag to a notes JSON file without changing its other
 saved values. The list page uses it for the multi-gel tag action.
+
+#### `set_gel_hidden(notes_path, hidden)`
+
+This function adds or removes only the `hidden` key in a gel's notes JSON.
+Hiding an unannotated gel does not make it look annotated.
 
 #### `save_annotation(notes_path, annotation)`
 
@@ -180,10 +186,9 @@ search text. The list page uses it for names, minicircles, and notes.
 #### `make_export_rows(gels, settings_by_project)`
 
 This function repeats gel-level information and original filenames into one
-CSV row per lane and includes a tags column. For projects with settings, it
-includes only lane fields still configured there; older saved lane values
-remain in the notes JSON but do not create removed CSV columns. Projects
-without settings keep exporting their saved lane keys.
+CSV row per lane and includes a tags column. For configured projects, it adds
+the lane fields shown for each experiment to the CSV headers, including blank
+fields from older notes. Removed fields do not create columns.
 
 ### `gel_image.py`
 
@@ -200,7 +205,8 @@ has a newer modification time and never changes the TIFF.
 #### `make_lane_label(lane, lane_number)`
 
 This function makes a compact label from the minicircle, enzyme, dilution, and
-time for sample lanes. Other lane roles use their role name.
+time for sample lanes. Fluorescein-labeled samples get "(F)" after the
+minicircle name. Other lane roles use their role name.
 
 #### `create_annotated_image(source_path, output_path, annotation, display_name, original_filename)`
 
@@ -277,13 +283,24 @@ project, then reads its notes for the copy form.
 
 #### `gel_list()`
 
-This route displays the gels and supports search plus project, date, experiment
-type, minicircle, and tag filters. It sorts by project or newest date and time.
+This route displays visible gels and supports search plus project, date,
+experiment type, minicircle, label, and tag filters. Hidden gels stay out
+unless "Show hidden gels" is checked.
 
 #### `add_tag_to_selected()`
 
 This route validates selected gel IDs and adds one normalized tag to each
 notes file, preserving the other saved values.
+
+#### `hide_selected_gels()` and `unhide_selected_gels()`
+
+These routes set or remove the hidden mark on selected gel notes while leaving
+all other saved note values alone.
+
+#### `toggle_gel_visibility(gel_id)`
+
+This route hides or unhides one gel from its page using the same single-key
+notes update as the bulk actions.
 
 #### `copy_annotation(gel_id)`
 
@@ -304,7 +321,8 @@ into that project's folder.
 #### `export_annotations()`
 
 This route makes a downloadable CSV with one row per lane and repeats the
-gel-level context and original filenames. It does not modify any gel file.
+gel-level context and original filenames. Hidden gels are always omitted. It
+does not modify any image file.
 
 #### `add_project_option(project)`
 
@@ -328,7 +346,8 @@ that gel. It does not accept a filesystem path from the browser.
 #### `make_annotated_image(gel_id)`
 
 This route saves the current annotation and asks Pillow to create the labeled
-copy from the registered preview. It reports invalid source images or
+copy from the registered preview. Its footer includes the original scanner
+filename. It reports invalid source images or
 lane-position values instead of changing the original.
 
 #### `upload_annotated_image(gel_id)`
@@ -354,16 +373,16 @@ This function reads the main gel folder path from the command line and starts Fl
 This template displays preview, display name, original filename, project,
 date, channel, experiment type, tags, and annotation status. It also provides search,
 filters, multi-gel tag checkboxes, project setup links, and the CSV export
-action.
+action. It can show hidden gels in grey and provides bulk hide and unhide
+buttons.
 
 ### `templates/gel.html`
 
 This template shows the original filename under the display name, plus the
 original preview and files beside the structured annotation form and any
-existing annotated copy. It renders configured gel
-fields, project tag buttons, an annotated-gel copy control, and one
-settings-driven row per lane. Its three numbered sections are Gel, Lanes, and
-Picture.
+existing annotated copy. It renders configured gel fields, project tag
+buttons, visibility controls, and one settings-driven row per lane. Its three
+numbered sections are Gel, Lanes, and Picture.
 
 ### `templates/project.html`
 
@@ -380,8 +399,8 @@ option choices; the extra text box is hidden until Other is selected.
 ### `static/annotations.js`
 
 This small JavaScript file shows "other" text boxes, adds project tags to the
-tag box, saves added settings choices, fills lane values, and copies lane
-ranges. The comments explain each browser action in simple terms.
+tag box, saves added settings choices, and fills lane values. The comments
+explain each browser action in simple terms.
 
 #### `addTag(button)`
 
@@ -409,23 +428,10 @@ This function fills one chosen field in the checked lane rows from a
 comma-separated list. One value fills every selected row; otherwise there
 must be one value for each selected row.
 
-#### `copyLaneBlock()`
-
-This function repeats the source lane values in order across the target range.
-It checks that the ranges are whole lane numbers and stay inside the gel.
-The source lane values are saved before copying, so a larger or overlapping
-target repeats the original values and helpful messages explain invalid ranges.
-
 #### `fillAllLanes(control)`
 
 This function copies the value chosen in the All lanes row to the matching
 field in every lane.
-
-#### `captureLaneValues(row)` and `applyLaneValues(row, values)`
-
-These functions take a snapshot of a lane and apply it to another lane. The
-snapshot lets a larger or overlapping copy repeat the original source values
-without changing them as the copy proceeds.
 
 ### `templates/unrecognized.html`
 
@@ -570,6 +576,12 @@ This test reads an older notes file that only has the original title and free
 notes. It checks that both remain available and configured lane rows are
 created.
 
+#### `test_hidden_gels_are_excluded_and_can_be_shown(tmp_path)`
+
+This test hides and unhides gels from both pages, checks that hidden gels stay
+out of default searches and exports, and verifies that the other notes remain
+unchanged.
+
 #### `test_project_field_defaults(tmp_path)`
 
 This test loads gel and lane defaults from project settings and checks that
@@ -578,7 +590,8 @@ they fill an unannotated gel.
 #### `test_removed_lane_fields_stay_loaded_but_are_not_exported(tmp_path)`
 
 This test confirms older lane values still load while removed S1 fields do not
-become CSV columns.
+become CSV columns. It also checks that the new Minicircle label field is in
+the S1 lane templates and exports blank for older annotations.
 
 #### `test_make_display_name_and_csv_rows()`
 
@@ -605,6 +618,11 @@ time in the expected order.
 This test checks that a control label uses its lane role rather than sample
 details.
 
+#### `test_make_fluorescein_lane_label()`
+
+This test checks that fluorescein-labeled samples show "(F)" after the
+minicircle name.
+
 #### `test_annotated_image_footer_includes_original_filename(tmp_path)`
 
 This test checks that the generated image footer contains both the display
@@ -614,7 +632,8 @@ name and original scanner filename.
 
 This ready-to-copy file provides the S1 minicircle experiment types, gel and
 lane field definitions, dropdown choices, lane-template mapping, defaults,
-and band-name lists.
+and band-name lists. It places Minicircle label after Minicircle in each
+matching experiment template, but not in the library PCR check template.
 
 ### `settings_templates/generic.json`
 

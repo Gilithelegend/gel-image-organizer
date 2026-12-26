@@ -26,6 +26,7 @@ from gel_annotations import (
     parse_tags,
     resize_lanes,
     save_annotation,
+    set_gel_hidden,
 )
 from gel_image import create_annotated_image, save_uploaded_annotated_image
 from gel_scanner import scan_gel_folder
@@ -55,6 +56,20 @@ def find_project_folder(main_folder: Path, project: str) -> Path | None:
     return None
 
 
+# Change the hidden mark for selected gels without touching other notes.
+def set_selected_gels_hidden(
+    main_folder: Path, gel_ids: list[str], hidden: bool
+) -> None:
+    if not gel_ids:
+        raise ValueError("Select at least one gel.")
+    gels, _ = scan_gel_folder(main_folder)
+    gels_by_id = {gel["id"]: gel for gel in gels}
+    if set(gel_ids) - set(gels_by_id):
+        raise ValueError("One or more selected gels were not found.")
+    for gel_id in gel_ids:
+        set_gel_hidden(gels_by_id[gel_id]["notes_path"], hidden)
+
+
 # Load an annotated source gel from the target gel's project.
 def load_copy_annotation(
     main_folder: Path, target: dict, source_id: str, settings: dict
@@ -80,6 +95,7 @@ def add_gel_annotation(gel: dict, settings: dict | None) -> dict:
     gel["annotation"] = annotation
     gel["display_name"] = display_name
     gel["annotated"] = annotated
+    gel["hidden"] = annotation.get("hidden") is True
     gel["experiment_type"] = annotation["gel"].get("experiment_type", "")
     return gel
 
@@ -240,15 +256,23 @@ def create_app(main_folder: Path) -> Flask:
     @app.get("/")
     def gel_list():
         try:
-            gels, _, settings_by_project = load_gels(app.config["MAIN_FOLDER"])
+            all_gels, _, _ = load_gels(
+                app.config["MAIN_FOLDER"]
+            )
         except ValueError as error_message:
             abort(500, description=str(error_message))
 
+        show_hidden = request.args.get("show_hidden") == "yes"
+        gels = [
+            gel for gel in all_gels if show_hidden or not gel["hidden"]
+        ]
+        visible_gels = list(gels)
         projects = sorted({gel["project"] for gel in gels})
         selected_project = request.args.get("project", "")
         selected_date = request.args.get("date", "")
         selected_experiment = request.args.get("experiment_type", "")
         selected_minicircle = request.args.get("minicircle", "")
+        selected_label = request.args.get("label", "")
         selected_tag = request.args.get("tag", "").casefold()
         search = request.args.get("search", "").strip()
         tags = sorted(
@@ -272,6 +296,15 @@ def create_app(main_folder: Path) -> Flask:
                 gel for gel in gels
                 if any(
                     lane.get("minicircle") == selected_minicircle
+                    for lane in gel["annotation"]["lanes"]
+                )
+            ]
+        if selected_label:
+            gels = [
+                gel for gel in gels
+                if any(
+                    (lane.get("minicircle_label") or "unlabeled")
+                    == selected_label
                     for lane in gel["annotation"]["lanes"]
                 )
             ]
@@ -300,21 +333,28 @@ def create_app(main_folder: Path) -> Flask:
 
         experiment_types = sorted(
             {
-                item
-                for settings in settings_by_project.values()
-                if settings
-                for item in settings["experiment_types"]
+                gel["experiment_type"]
+                for gel in visible_gels
+                if isinstance(gel["experiment_type"], str)
+                and gel["experiment_type"]
             }
         )
         minicircles = sorted(
             {
-                option
-                for settings in settings_by_project.values()
-                if settings
-                for field in settings["lane_fields"]
-                if field["name"] == "minicircle"
-                for option in field["options"]
+                lane["minicircle"]
+                for gel in visible_gels
+                for lane in gel["annotation"]["lanes"]
+                if isinstance(lane.get("minicircle"), str)
+                and lane["minicircle"]
             }
+        )
+        labels = {"unlabeled"}
+        labels.update(
+            lane["minicircle_label"]
+            for gel in visible_gels
+            for lane in gel["annotation"]["lanes"]
+            if isinstance(lane.get("minicircle_label"), str)
+            and lane["minicircle_label"]
         )
         return render_template(
             "index.html",
@@ -324,12 +364,15 @@ def create_app(main_folder: Path) -> Flask:
             selected_date=selected_date,
             selected_experiment=selected_experiment,
             selected_minicircle=selected_minicircle,
+            selected_label=selected_label,
             selected_tag=selected_tag,
             search=search,
             experiment_types=experiment_types,
             minicircles=minicircles,
+            labels=sorted(labels),
             tags=tags,
             sort_order=sort_order,
+            show_hidden=show_hidden,
         )
 
     # Set up a project's settings file from one of the checked templates.
@@ -465,7 +508,43 @@ def create_app(main_folder: Path) -> Flask:
                 add_tag_to_notes(gels_by_id[gel_id]["notes_path"], tags[0])
         except (OSError, ValueError) as error_message:
             abort(400, description=str(error_message))
-        return redirect(url_for("gel_list", tag=tags[0]))
+        return redirect(
+            url_for(
+                "gel_list",
+                tag=tags[0],
+                show_hidden=(
+                    "yes" if request.form.get("show_hidden") == "yes" else None
+                ),
+            )
+        )
+
+    # Hide the selected gels while preserving all their other notes.
+    @app.post("/gels/hide")
+    def hide_selected_gels():
+        return change_selected_visibility(True)
+
+    # Remove the hidden mark from the selected gels.
+    @app.post("/gels/unhide")
+    def unhide_selected_gels():
+        return change_selected_visibility(False)
+
+    # Save the current hidden setting for the selected gel rows.
+    def change_selected_visibility(hidden: bool):
+        gel_ids = list(dict.fromkeys(request.form.getlist("gel_ids")))
+        try:
+            set_selected_gels_hidden(
+                app.config["MAIN_FOLDER"], gel_ids, hidden
+            )
+        except (OSError, ValueError) as error_message:
+            abort(400, description=str(error_message))
+        return redirect(
+            url_for(
+                "gel_list",
+                show_hidden=(
+                    "yes" if request.form.get("show_hidden") == "yes" else None
+                ),
+            )
+        )
 
     # List one row per lane and download all annotation data as CSV.
     @app.get("/export.csv")
@@ -474,7 +553,8 @@ def create_app(main_folder: Path) -> Flask:
             gels, _, settings_by_project = load_gels(app.config["MAIN_FOLDER"])
         except ValueError as error_message:
             abort(500, description=str(error_message))
-        headers, rows = make_export_rows(gels, settings_by_project)
+        visible_gels = [gel for gel in gels if not gel["hidden"]]
+        headers, rows = make_export_rows(visible_gels, settings_by_project)
         output = io.StringIO(newline="")
         writer = csv.DictWriter(output, fieldnames=headers)
         writer.writeheader()
@@ -566,6 +646,20 @@ def create_app(main_folder: Path) -> Flask:
             abort(400, description=str(error_message))
         return redirect(url_for("gel_detail", gel_id=gel_id, saved="yes"))
 
+    # Toggle one gel's hidden mark without changing its other notes.
+    @app.post("/gel/<path:gel_id>/visibility")
+    def toggle_gel_visibility(gel_id: str):
+        gel = find_gel(app.config["MAIN_FOLDER"], gel_id)
+        if gel is None:
+            abort(404)
+        try:
+            annotation = load_annotation(gel["notes_path"])
+            hidden = annotation.get("hidden") is True
+            set_gel_hidden(gel["notes_path"], not hidden)
+        except (OSError, ValueError) as error_message:
+            abort(400, description=str(error_message))
+        return redirect(url_for("gel_detail", gel_id=gel_id))
+
     # Show or save one gel's structured annotations.
     @app.route("/gel/<path:gel_id>", methods=["GET", "POST"])
     def gel_detail(gel_id: str):
@@ -597,6 +691,7 @@ def create_app(main_folder: Path) -> Flask:
                 annotation=annotation,
                 display_name=display_name,
                 annotated=annotated,
+                hidden=annotation.get("hidden") is True,
             )
         except ValueError as error_message:
             abort(

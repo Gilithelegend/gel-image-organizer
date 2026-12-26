@@ -11,8 +11,11 @@ def make_lane_label(lane: dict, lane_number: int) -> str:
     if lane.get("lane_role") != "sample":
         return lane.get("lane_role") or f"Lane {lane_number}"
 
+    minicircle = lane.get("minicircle", "")
+    if lane.get("minicircle_label") == "fluorescein-labeled" and minicircle:
+        minicircle = f"{minicircle} (F)"
     parts = [
-        lane.get("minicircle", ""),
+        minicircle,
         lane.get("enzyme", ""),
         lane.get("final_dilution") or lane.get("s1_dilution", ""),
     ]
