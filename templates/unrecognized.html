@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Unrecognized files</title>
+</head>
+<body>
+    <h1>Unrecognized files</h1>
+    <p><a href="{{ url_for('gel_list') }}">Back to gels</a></p>
+    {% if files %}
+        <ul>
+            {% for file in files %}
+                <li>{{ file.project }}: {{ file.filename }}</li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>No unrecognized files.</p>
+    {% endif %}
+</body>
+</html>

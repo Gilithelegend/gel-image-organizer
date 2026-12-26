@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Gel Image Organizer</title>
+    <style>
+        body { font-family: sans-serif; margin: 2rem; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border-bottom: 1px solid #ccc; padding: 0.6rem; text-align: left; }
+        img { max-height: 70px; max-width: 120px; }
+        form { margin-bottom: 1rem; }
+    </style>
+</head>
+<body>
+    <h1>Gel Image Organizer</h1>
+    <p><a href="{{ url_for('unrecognized_files') }}">Unrecognized files</a></p>
+
+    <form method="get" action="{{ url_for('gel_list') }}">
+        <label for="project">Project:</label>
+        <select id="project" name="project">
+            <option value="">All projects</option>
+            {% for project in projects %}
+                <option value="{{ project }}"
+                    {% if project == selected_project %}selected{% endif %}>
+                    {{ project }}
+                </option>
+            {% endfor %}
+        </select>
+        <label for="sort">Sort:</label>
+        <select id="sort" name="sort">
+            <option value="date" {% if sort_order == "date" %}selected{% endif %}>
+                Date (newest first)
+            </option>
+            <option value="project" {% if sort_order == "project" %}selected{% endif %}>
+                Project
+            </option>
+        </select>
+        <button type="submit">Apply</button>
+    </form>
+
+    {% if gels %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Preview</th>
+                    <th>Project</th>
+                    <th>Date</th>
+                    <th>Time</th>
+                    <th>Channel</th>
+                    <th>Notes</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for gel in gels %}
+                    <tr>
+                        <td>
+                            {% if gel.preview %}
+                                <img src="{{ url_for('gel_image', gel_id=gel.id) }}"
+                                     alt="Gel preview">
+                            {% else %}
+                                no preview
+                            {% endif %}
+                        </td>
+                        <td>{{ gel.project }}</td>
+                        <td>{{ gel.date }}</td>
+                        <td>{{ gel.time }}</td>
+                        <td>{{ gel.channel or "—" }}</td>
+                        <td>{{ "yes" if gel.has_notes else "no" }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No gels found.</p>
+    {% endif %}
+</body>
+</html>
