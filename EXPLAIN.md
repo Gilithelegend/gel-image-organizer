@@ -470,7 +470,14 @@ It checks the requested choice against the settings schema before writing it.
 
 #### `unrecognized_files()`
 
-This route scans the same main folder and displays filenames that do not match the recognized image-export pattern. It keeps unexpected filenames visible without preventing the gel list from loading.
+This route scans the same main folder and displays filenames that do not match
+the recognized image-export pattern. It also marks filenames with a numbered
+suffix before the extension as likely Finder or browser copies.
+
+#### `is_duplicate_copy(filename)`
+
+This helper recognizes a space followed by a number in parentheses at the end
+of a filename or just before its extension, including multi-part extensions.
 
 #### `gel_image(gel_id)`
 
@@ -610,7 +617,9 @@ unsaved-navigation warning when the gel page opens.
 
 ### `templates/unrecognized.html`
 
-This template lists the names of files that were not recognized by the filename parser. It also provides a link back to the gel list.
+This template lists the names of files that were not recognized by the
+filename parser and shows the duplicate-copy hint when a name has a numbered
+suffix. It also provides a link back to the gel list.
 
 ## Test files and functions
 
@@ -762,7 +771,8 @@ pre-filled without creating its notes file.
 
 #### `test_unrecognized_files_page()`
 
-This test checks that the separate page loads and includes the sample unrecognized filename. It confirms that unexpected files are displayed rather than breaking the scan.
+This test checks that the page lists unrecognized files and adds the duplicate
+hint only to numbered-copy suffixes, including a multi-part extension.
 
 #### `test_preview_route()`
 

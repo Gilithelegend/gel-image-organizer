@@ -706,10 +706,16 @@ def test_unrecognized_files_page(tmp_path):
     project_folder = tmp_path / "Project"
     project_folder.mkdir()
     (project_folder / "notes.txt").write_text("temporary test file")
+    (project_folder / "notes (1).txt").write_text("temporary duplicate")
+    (project_folder / "export (2).raw16.tif").write_text("temporary duplicate")
+    (project_folder / "notes (2) extra.txt").write_text("not a duplicate suffix")
     response = create_app(tmp_path).test_client().get("/unrecognized")
 
     assert response.status_code == 200
     assert b"notes.txt" in response.data
+    assert response.data.count(
+        b"looks like a duplicate copy made by Finder or the browser"
+    ) == 2
 
 
 # Serve previews from both configured sample projects.

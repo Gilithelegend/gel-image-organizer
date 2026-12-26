@@ -3,6 +3,7 @@ import csv
 import io
 import json
 import math
+import re
 import secrets
 import zipfile
 from pathlib import Path
@@ -50,6 +51,11 @@ from gel_settings import (
 
 
 SETTINGS_FILENAME = "gel_settings.json"
+
+
+# Identify likely Finder or browser copies with a numbered suffix.
+def is_duplicate_copy(filename: str) -> bool:
+    return re.search(r" \([0-9]+\)(?=\.[^/]+$|$)", filename) is not None
 
 
 # Turn export rows into the shared UTF-8 CSV format.
@@ -777,6 +783,8 @@ def create_app(main_folder: Path) -> Flask:
     @app.get("/unrecognized")
     def unrecognized_files():
         _, files = scan_gel_folder(app.config["MAIN_FOLDER"])
+        for file in files:
+            file["duplicate_copy"] = is_duplicate_copy(file["filename"])
         return render_template("unrecognized.html", files=files)
 
     # Serve a registered gel preview without changing the source file.

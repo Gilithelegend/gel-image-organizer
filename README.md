@@ -81,7 +81,9 @@ gel-images/
 ```
 
 Files that do not match the export naming pattern are listed on a separate
-unrecognized-files page. Notes JSON files are not listed as unrecognized.
+unrecognized-files page. Files ending in a numbered copy suffix, such as
+`scan (1).jpg`, are marked as likely Finder or browser copies.
+Notes JSON files are not listed as unrecognized.
 
 ## What the app shows
 

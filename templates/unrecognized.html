@@ -10,7 +10,12 @@
     {% if files %}
         <ul>
             {% for file in files %}
-                <li>{{ file.project }}: {{ file.filename }}</li>
+                <li>
+                    {{ file.project }}: {{ file.filename }}
+                    {% if file.duplicate_copy %}
+                        — looks like a duplicate copy made by Finder or the browser
+                    {% endif %}
+                </li>
             {% endfor %}
         </ul>
     {% else %}
