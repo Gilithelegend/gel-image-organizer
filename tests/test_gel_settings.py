@@ -36,9 +36,9 @@ def test_copy_project_settings_template(tmp_path):
     )
     assert settings["band_names"]["denaturing_s1"] == [
         "stuck in well",
-        "double-strand minicircle",
-        "single-strand minicircle",
-        "single-strand linear, full length",
+        "DS MC",
+        "SS MC",
+        "SS linear, full length",
         "short fragment",
         "smear",
     ]
@@ -110,14 +110,24 @@ def test_old_band_names_load_with_current_labels(tmp_path):
         "bands": [
             {"name": "DS MC (closed circle)", "position": 25, "lanes": [1, 4]},
             {
-                "name": "SS MC (other strand nicked)",
+                "name": "double-strand minicircle",
                 "position": 50,
                 "lanes": [2],
             },
             {
-                "name": "SS linear, full length",
+                "name": "SS MC (other strand nicked)",
+                "position": 65,
+                "lanes": [5],
+            },
+            {
+                "name": "single-strand minicircle",
                 "position": 75,
                 "lanes": [3],
+            },
+            {
+                "name": "SS linear, full length",
+                "position": 90,
+                "lanes": [6],
             },
         ],
     }
@@ -127,13 +137,15 @@ def test_old_band_names_load_with_current_labels(tmp_path):
     annotation = load_annotation(notes_path, settings)
 
     assert annotation["bands"] == [
-        {"name": "double-strand minicircle", "position": 25.0, "lanes": [1, 4]},
-        {"name": "single-strand minicircle", "position": 50.0, "lanes": [2]},
         {
-            "name": "single-strand linear, full length",
-            "position": 75.0,
-            "lanes": [3],
+            "name": "DS MC",
+            "position": 25.0,
+            "lanes": [1, 4],
         },
+        {"name": "DS MC", "position": 50.0, "lanes": [2]},
+        {"name": "SS MC", "position": 65.0, "lanes": [5]},
+        {"name": "SS MC", "position": 75.0, "lanes": [3]},
+        {"name": "SS linear, full length", "position": 90.0, "lanes": [6]},
     ]
     assert notes_path.read_text(encoding="utf-8") == original_notes
 

@@ -712,3 +712,36 @@ STEP 5: easier saving on the gel page
 Keep the JavaScript short, in the existing file, with a comment above each
 function that I can read out loud. Update the tests, README.md, EXPLAIN.md
 and PROMPTS.md, then commit and push.
+
+## Follow-up request: shorten the denaturing S1 band names
+
+Two follow-ups. If a part is already done, say so and skip it.
+
+PART 1: band names for denaturing S1 gels
+Set the list to exactly this, in this order:
+  stuck in well
+  DS MC
+  SS MC
+  SS linear, full length
+  short fragment
+  smear
+Use the short names "DS MC" and "SS MC" with nothing after them. Do not
+mention "nick" or "nicked". Replace any longer versions of these names,
+such as "DS MC (closed circle)", "SS MC (other strand nicked)",
+"double-strand minicircle" or "single-strand minicircle".
+Change settings_templates/s1_minicircle.json and
+/Users/gilithelegend/Desktop/Geli/S1_110bp_minicircle_gels/gel_settings.json
+(only that settings file there). If a saved gel uses an old band name,
+show it under the new short name. Leave the native library PCR band names
+as they are.
+
+PART 2: easier saving on the gel page
+1. A "Save" button right next to the Name box at the top of part 1. It
+   saves the whole form.
+2. A thin bar fixed to the bottom of the browser window with "Save" and
+   "Make annotated image", always visible.
+3. Show "Unsaved changes" in that bar when I changed something, and
+   "Saved" for a few seconds after saving.
+4. Ask me to confirm if I leave the page with unsaved changes.
+
+Update the tests, README.md, EXPLAIN.md and PROMPTS.md, then commit and push.

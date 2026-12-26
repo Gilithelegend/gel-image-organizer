@@ -170,15 +170,14 @@ array to change a dropdown choice. `lane_fields_by_experiment` lists the lane
 field names shown for each experiment type. `band_names` holds the available
 band names, and `band_names_by_experiment` connects each experiment type to
 one of those lists. The S1 template's denaturing names are `stuck in well`,
-`double-strand minicircle`, `single-strand minicircle`, `single-strand linear, full length`,
-`short fragment`, and `smear`; its native library PCR names are unchanged.
-`band_name_aliases` maps old saved S1 names to their current display names
-when notes load, without rewriting the notes JSON. `field_defaults` has `gel`
-and `lane` objects whose keys are field names; project defaults are applied
-to gels that do not yet have an annotation. The button on a gel page saves
-its gel values and first-lane values there. Each field dropdown has "Other..."
-and "Add new option..." as its last choices. Selecting Other reveals a text
-box for an unlisted value.
+`DS MC`, `SS MC`, `SS linear, full length`, `short fragment`, and `smear`;
+its native library PCR names are unchanged. `band_name_aliases` maps older
+saved S1 labels to their current names when notes load, without rewriting the
+notes JSON. `field_defaults` has `gel` and `lane` objects whose keys are field
+names; project defaults are applied to gels that do not yet have an
+annotation. The button on a gel page saves its gel values and first-lane
+values there. Each field dropdown has "Other..." and "Add new option..." as
+its last choices. Selecting Other reveals a text box for an unlisted value.
 
 `gel_type_presets` maps each gel type to values for other gel-level fields.
 The S1 template starts with a denaturing preset of 10% acrylamide, a 1-hour

@@ -863,10 +863,12 @@ def test_band_marks_save_export_and_render_in_margin(tmp_path):
     assert b"Bands are saved when you click Save." in page.data
     assert b'id="band-table"' in page.data
     assert b"Click the gel image to position a band." not in page.data
+    assert b'id="make-annotated-image"' in page.data
+    assert b"position: fixed" in page.data
     assert b'"S1 time course": "denaturing_s1"' in page.data
 
     bands = [
-        {"name": "double-strand minicircle", "position": 50, "lanes": [1, 3]},
+        {"name": "DS MC", "position": 50, "lanes": [1, 3]},
         {"name": "smear", "position": 70, "lanes": [2]},
     ]
     settings = load_settings(project_folder / "gel_settings.json")
@@ -881,20 +883,21 @@ def test_band_marks_save_export_and_render_in_margin(tmp_path):
 
     assert response.status_code == 302
     assert saved["bands"] == [
-        {"name": "double-strand minicircle", "position": 50.0, "lanes": [1, 3]},
+        {"name": "DS MC", "position": 50.0, "lanes": [1, 3]},
         {"name": "smear", "position": 70.0, "lanes": [2]},
     ]
     saved_page = client.get(response.headers["Location"])
-    assert b"double-strand minicircle" in saved_page.data
+    assert b'data-state="saved"' in saved_page.data
+    assert b'"DS MC"' in saved_page.data
     exported = client.get("/export.csv")
     rows = list(
         csv.DictReader(
             exported.data.decode("utf-8-sig").splitlines()
         )
     )
-    assert rows[0]["bands"] == "double-strand minicircle"
+    assert rows[0]["bands"] == "DS MC"
     assert rows[1]["bands"] == "smear"
-    assert rows[2]["bands"] == "double-strand minicircle"
+    assert rows[2]["bands"] == "DS MC"
     assert rows[3]["bands"] == ""
 
     image_response = client.post(gel_url + "/annotated", data=form)

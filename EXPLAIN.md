@@ -93,7 +93,9 @@ linked-scan setting when loading an older project file and raises a clear error
 for malformed configuration. Gel-type presets are optional for older settings;
 when present, their gel types and field names must exist in the settings. It
 also checks that experiment-to-band-list mappings point at configured names
-and that old band-name aliases point to a current configured name.
+and that old band-name aliases point to a current configured name. The S1
+denaturing list is `stuck in well`, `DS MC`, `SS MC`, `SS linear, full length`,
+`short fragment`, and `smear`; the native library PCR list stays unchanged.
 
 #### `load_settings(settings_path)`
 
