@@ -328,6 +328,10 @@ Also:
 - Annotations I already saved must still load.
 Update the tests, README.md, EXPLAIN.md and PROMPTS.md, then commit and push.
 
+## Follow-up request: compact report layout
+
+"make the export easier to read: smaller, info for each gel in one line"
+
 ## Follow-up request: band settings resilience and export report
 
 Two parts, in this order. After each part run all tests and commit. Push

@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 
 from app import create_app, load_gels
-from gel_report import build_report_html
+from gel_report import build_report_html, lane_ranges, split_lane_fields
 from gel_settings import copy_settings_template
 from PIL import Image
 
@@ -174,3 +174,28 @@ def test_report_route_uses_filters_without_selected_gels(tmp_path):
     assert "Filtered gel" in report
     assert "Project B" not in report
     assert "LAB 2026-03-02 09h10m11s.jpg" not in report
+
+
+# Write neighbouring lane numbers as one short range.
+def test_lane_ranges_joins_neighbouring_lanes():
+    assert lane_ranges([2, 3, 4, 5, 7]) == "2–5, 7"
+    assert lane_ranges([9, 3]) == "3, 9"
+
+
+# Pull values repeated in every filled lane out of the lane table.
+def test_split_lane_fields_separates_same_and_changing_values():
+    lanes = [
+        {"lane_role": "ladder"},
+        {"lane_role": "sample", "minicircle": "HA_5", "time_min": "1"},
+        {"lane_role": "sample", "minicircle": "HA_5", "time_min": "3"},
+    ]
+    fields = [
+        ("lane_role", "Lane role"),
+        ("minicircle", "Minicircle"),
+        ("time_min", "Time (min)"),
+    ]
+
+    same, changing = split_lane_fields(lanes, fields)
+
+    assert same == {"lanes 2–3": [("Minicircle", "HA_5")]}
+    assert changing == [("lane_role", "Lane role"), ("time_min", "Time (min)")]

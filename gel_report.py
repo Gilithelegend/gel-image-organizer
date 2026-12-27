@@ -27,11 +27,16 @@ GEL_DETAIL_FIELDS = [
 ]
 
 
+# Turn one saved value into plain text; lists become "a, b".
+def plain_report_value(value: object) -> str:
+    if isinstance(value, list):
+        return ", ".join(str(item) for item in value)
+    return str(value)
+
+
 # Escape one value before placing it in the standalone report.
 def escape_report_value(value: object) -> str:
-    if isinstance(value, list):
-        value = ", ".join(str(item) for item in value)
-    return html.escape(str(value), quote=True)
+    return html.escape(plain_report_value(value), quote=True)
 
 
 # Return whether a JSON annotation value has anything useful to show.
@@ -160,18 +165,42 @@ def ensure_annotated_image(gel: dict) -> Path | None:
 
 
 # Embed a scaled annotated PNG as a self-contained data URI.
-def embed_annotated_image(gel: dict) -> str:
+def embed_annotated_image(gel: dict, max_width: int = 1600) -> str:
     annotated_path = ensure_annotated_image(gel)
     if annotated_path is None:
         return ""
     with Image.open(annotated_path) as source:
         source.load()
         image = source.convert("RGB")
-    image.thumbnail((1600, image.height), Image.Resampling.LANCZOS)
+    image.thumbnail((max_width, image.height), Image.Resampling.LANCZOS)
     image_data = BytesIO()
-    image.save(image_data, format="PNG", optimize=True)
+    image.save(image_data, format="PNG")
     encoded = base64.b64encode(image_data.getvalue()).decode("ascii")
     return f"data:image/png;base64,{encoded}"
+
+
+# Write lane numbers as short ranges, for example "2–5, 7".
+def lane_ranges(lanes: list[int]) -> str:
+    groups: list[list[int]] = []
+    for lane in sorted(set(lanes)):
+        if groups and lane == groups[-1][1] + 1:
+            groups[-1][1] = lane
+        else:
+            groups.append([lane, lane])
+    return ", ".join(
+        str(first) if first == last else f"{first}–{last}"
+        for first, last in groups
+    )
+
+
+# Show label and value pairs side by side on one line.
+def report_facts(pairs: list[tuple[str, object]]) -> str:
+    return "".join(
+        '<span class="fact">'
+        f'<span class="fact-label">{escape_report_value(label)}:</span> '
+        f"{escape_report_value(value)}</span>"
+        for label, value in pairs
+    )
 
 
 # Build an HTML table from escaped report cells.
@@ -186,68 +215,103 @@ def report_table(headers: list[str], rows: list[list[object]]) -> str:
     return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
 
 
-# Render one section with the gel's image, saved details, lanes, and bands.
+# List the lane fields that have a value in at least one lane.
+def filled_lane_fields(
+    lanes: list[dict], settings: dict | None
+) -> list[tuple[str, str]]:
+    fields = (
+        [(field["name"], field["label"]) for field in settings["lane_fields"]]
+        if settings
+        else []
+    )
+    known_fields = {name for name, _ in fields}
+    for lane in lanes:
+        for name, value in lane.items():
+            if name not in known_fields and has_report_value(value):
+                fields.append((name, name.replace("_", " ").title()))
+                known_fields.add(name)
+    return [
+        (name, label)
+        for name, label in fields
+        if any(has_report_value(lane.get(name)) for lane in lanes)
+    ]
+
+
+# Separate lane fields with one repeated value from fields that change.
+def split_lane_fields(
+    lanes: list[dict], fields: list[tuple[str, str]]
+) -> tuple[dict[str, list[tuple[str, str]]], list[tuple[str, str]]]:
+    same: dict[str, list[tuple[str, str]]] = {}
+    changing = []
+    for name, label in fields:
+        filled = [
+            (number, plain_report_value(lane.get(name)))
+            for number, lane in enumerate(lanes, start=1)
+            if has_report_value(lane.get(name))
+        ]
+        values = {value for _, value in filled}
+        if len(values) == 1 and len(filled) > 1:
+            if len(filled) == len(lanes):
+                where = "all lanes"
+            else:
+                where = "lanes " + lane_ranges([number for number, _ in filled])
+            same.setdefault(where, []).append((label, filled[0][1]))
+        else:
+            changing.append((name, label))
+    return same, changing
+
+
+# Render one compact card with the gel's picture, conditions, lanes, and bands.
 def report_gel_section(gel: dict, settings: dict | None, image_uri: str) -> str:
     annotation = gel["annotation"]
     gel_values = annotation["gel"]
+    lanes = annotation["lanes"]
     gel_labels = {
         field["name"]: field["label"]
         for field in (settings["gel_fields"] if settings else [])
     }
-    detail_rows = [
+    gel_facts = [
         (gel_labels.get(name, label), gel_values.get(name))
         for name, label in GEL_DETAIL_FIELDS
         if has_report_value(gel_values.get(name))
     ]
     if gel["channel"]:
-        detail_rows.append(("Imaging channel", gel["channel"]))
+        gel_facts.append(("Imaging channel", gel["channel"]))
 
-    field_definitions = (
-        [
-            (field["name"], field["label"])
-            for field in settings["lane_fields"]
-        ]
-        if settings
-        else []
+    same_fields, changing_fields = split_lane_fields(
+        lanes, filled_lane_fields(lanes, settings)
     )
-    known_fields = {name for name, _ in field_definitions}
-    for lane in annotation["lanes"]:
-        for name, value in lane.items():
-            if name not in known_fields and has_report_value(value):
-                field_definitions.append((name, name.replace("_", " ").title()))
-                known_fields.add(name)
-    visible_lane_fields = [
-        (name, label)
-        for name, label in field_definitions
-        if any(
-            has_report_value(lane.get(name))
-            for lane in annotation["lanes"]
+    same_html = "".join(
+        f'<p class="facts"><strong>Same in {escape_report_value(where)}:'
+        f"</strong> {report_facts(pairs)}</p>"
+        for where, pairs in same_fields.items()
+    )
+    lane_html = ""
+    if changing_fields:
+        lane_html = report_table(
+            ["Lane"] + [label for _, label in changing_fields],
+            [
+                [number] + [lane.get(name, "") for name, _ in changing_fields]
+                for number, lane in enumerate(lanes, start=1)
+            ],
         )
-    ]
-    lane_headers = ["Lane"] + [label for _, label in visible_lane_fields]
-    lane_rows = [
-        [index]
-        + [lane.get(name, "") for name, _ in visible_lane_fields]
-        for index, lane in enumerate(annotation["lanes"], start=1)
-    ]
-    detail_html = report_table(["Gel field", "Value"], detail_rows)
-    lane_html = report_table(lane_headers, lane_rows)
     bands = annotation.get("bands", [])
     band_html = ""
     if bands:
-        band_rows = [
-            [band["name"], ", ".join(str(lane) for lane in band["lanes"])]
+        band_text = " · ".join(
+            f"{band['name']} (lanes {lane_ranges(band['lanes'])})"
+            if band["lanes"]
+            else band["name"]
             for band in bands
-        ]
+        )
         band_html = (
-            "<h3>Bands</h3>"
-            + report_table(["Band", "Lanes"], band_rows)
+            f"<p><strong>Bands:</strong> {escape_report_value(band_text)}</p>"
         )
 
     notebook_fields = [
-        ("notebook_page", "Notebook page"),
         ("conclusion", "Conclusion"),
         ("next_step", "Next step"),
+        ("notebook_page", "Notebook page"),
     ]
     notebook_html = "".join(
         f"<p><strong>{label}:</strong> {escape_report_value(gel_values[name])}</p>"
@@ -255,18 +319,24 @@ def report_gel_section(gel: dict, settings: dict | None, image_uri: str) -> str:
         if has_report_value(gel_values.get(name))
     )
     image_html = (
-        f'<img class="large-image" src="{image_uri}" '
+        f'<img class="gel-image" src="{image_uri}" '
         f'alt="Annotated gel: {escape_report_value(gel["display_name"])}">'
         if image_uri
         else "<p>No annotated image is available.</p>"
     )
+    file_line = " · ".join(
+        escape_report_value(value)
+        for value in (gel["original_filename"], gel["date"])
+    )
     return (
-        f'<article class="gel-section" id="gel-{gel["report_index"]}">'
-        f"<h2>{escape_report_value(gel['display_name'])}</h2>"
-        f"<p>{escape_report_value(gel['original_filename'])} · "
-        f"{escape_report_value(gel['date'])}</p>"
-        f"{image_html}<h3>Gel details</h3>{detail_html}"
-        f"<h3>Lanes</h3>{lane_html}{band_html}{notebook_html}</article>"
+        f'<article class="gel-card" id="gel-{gel["report_index"]}">'
+        f"<h3>{gel['report_index']}. "
+        f"{escape_report_value(gel['display_name'])}</h3>"
+        f'<p class="small">{file_line}</p>'
+        f'<p class="facts">{report_facts(gel_facts)}</p>'
+        f'<div class="gel-body"><div class="gel-picture">{image_html}</div>'
+        f'<div class="gel-info">{notebook_html}{same_html}{lane_html}'
+        f"{band_html}</div></div></article>"
     )
 
 
@@ -281,6 +351,10 @@ def build_report_html(
 
     image_uris = {
         gel["id"]: embed_annotated_image(gel) for gel in annotated_gels
+    }
+    small_image_uris = {
+        gel["id"]: embed_annotated_image(gel, max_width=240)
+        for gel in annotated_gels
     }
     project_names = ", ".join(
         sorted({gel["project"] for gel in gels}, key=str.casefold)
@@ -297,13 +371,14 @@ def build_report_html(
         tags = gel["annotation"].get("tags", [])
         conclusion = gel["annotation"]["gel"].get("conclusion", "")
         image_cell = (
-            f'<img class="summary-image" src="{image_uris[gel["id"]]}" '
+            f'<img class="summary-image" src="{small_image_uris[gel["id"]]}" '
             'alt="Annotated gel">'
-            if image_uris[gel["id"]]
+            if small_image_uris[gel["id"]]
             else "—"
         )
         summary_rows.append(
             "<tr>"
+            f"<td>{gel['report_index']}</td>"
             f"<td>{image_cell}</td>"
             f'<td><a href="#gel-{gel["report_index"]}">'
             f"{escape_report_value(gel['display_name'])}</a></td>"
@@ -315,9 +390,10 @@ def build_report_html(
             "</tr>"
         )
     summary_table = (
-        "<table><thead><tr><th>Picture</th><th>Name</th><th>Date</th>"
-        "<th>Experiment type</th><th>Minicircle(s)</th><th>Tags</th>"
-        f"<th>Conclusion</th></tr></thead><tbody>{''.join(summary_rows)}</tbody></table>"
+        '<table class="summary"><thead><tr><th>#</th><th>Picture</th>'
+        "<th>Name</th><th>Date</th><th>Experiment type</th>"
+        "<th>Minicircle(s)</th><th>Tags</th><th>Conclusion</th></tr></thead>"
+        f"<tbody>{''.join(summary_rows)}</tbody></table>"
     )
     sections = "".join(
         report_gel_section(
@@ -329,15 +405,15 @@ def build_report_html(
     )
     not_annotated_rows = "".join(
         "<tr>"
+        f"<td>{escape_report_value(gel['date'])}</td>"
         f"<td>{escape_report_value(gel['display_name'])}</td>"
         f"<td>{escape_report_value(gel['original_filename'])}</td>"
-        f"<td>{escape_report_value(gel['date'])}</td>"
         "</tr>"
         for gel in not_annotated
     )
     not_annotated_html = (
         "<section class=\"not-annotated\"><h2>Not annotated yet</h2>"
-        "<table><thead><tr><th>Name</th><th>Original file</th><th>Date</th>"
+        "<table><thead><tr><th>Date</th><th>Name</th><th>Original file</th>"
         f"</tr></thead><tbody>{not_annotated_rows}</tbody></table></section>"
     )
     return f"""<!doctype html>
@@ -347,32 +423,51 @@ def build_report_html(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gel Image Organizer report</title>
 <style>
-@page {{ size: A4; margin: 14mm; }}
-body {{ font: 10pt/1.4 Arial, sans-serif; color: #111; }}
-h1, h2, h3 {{ line-height: 1.2; }}
-table {{ width: 100%; border-collapse: collapse; margin: 0.6rem 0 1rem; }}
-th, td {{ border: 1px solid #999; padding: 0.35rem; text-align: left;
-          vertical-align: top; overflow-wrap: anywhere; }}
+@page {{ size: A4; margin: 12mm; }}
+body {{ font: 10pt/1.35 Arial, sans-serif; color: #111; }}
+h1 {{ font-size: 16pt; margin: 0 0 0.2rem; }}
+h2 {{ font-size: 12pt; margin: 1.2rem 0 0.3rem; break-after: avoid;
+      page-break-after: avoid; }}
+h3 {{ font-size: 11pt; margin: 0; }}
+p {{ margin: 0.25rem 0; }}
+table {{ width: 100%; border-collapse: collapse; margin: 0.4rem 0; }}
+th, td {{ border: 1px solid #bbb; padding: 0.15rem 0.35rem; text-align: left;
+          vertical-align: top; overflow-wrap: break-word; }}
+th {{ background: #eee; }}
 thead {{ display: table-header-group; }}
 tr, img {{ break-inside: avoid; page-break-inside: avoid; }}
-.summary-image {{ display: block; width: auto; max-width: 150px;
-                  max-height: 90px; }}
-.large-image {{ display: block; width: auto; max-width: 100%;
-                max-height: 245mm; object-fit: contain; margin: 1rem auto; }}
-.gel-section {{ break-before: page; page-break-before: always; }}
-.not-annotated {{ break-before: page; page-break-before: always; }}
-@media screen {{ body {{ max-width: 1100px; margin: 2rem auto; }} }}
+.small {{ color: #555; font-size: 9pt; }}
+.summary td {{ vertical-align: middle; }}
+.summary td:nth-child(4) {{ white-space: nowrap; }}
+.summary-image {{ display: block; max-width: 110px; max-height: 60px; }}
+.gel-card {{ border: 1px solid #999; border-radius: 6px; padding: 0.6rem;
+             margin: 0.8rem 0; break-inside: avoid; page-break-inside: avoid; }}
+.facts {{ line-height: 1.9; }}
+.fact {{ display: inline-block; background: #f1f1f1; border-radius: 4px;
+         padding: 0 0.4rem; margin-right: 0.3rem; line-height: 1.5; }}
+.fact-label {{ color: #555; }}
+.gel-body {{ display: flex; gap: 0.8rem; align-items: flex-start;
+             margin-top: 0.4rem; }}
+.gel-picture {{ flex: 0 0 48%; }}
+.gel-info {{ flex: 1 1 0; min-width: 0; }}
+.gel-image {{ display: block; max-width: 100%; max-height: 110mm; }}
+@media screen {{ body {{ max-width: 1000px; margin: 1.5rem auto;
+                         padding: 0 1rem; }} }}
+@media print {{ body {{ font-size: 8.5pt; }} }}
 </style>
 </head>
 <body>
 <header>
 <h1>Gel Image Organizer report</h1>
-<p>Project(s): {escape_report_value(project_names or "—")}</p>
-<p>Made: {date.today().isoformat()} · Gels: {len(gels)}</p>
+<p class="small">Project(s): {escape_report_value(project_names or "—")} ·
+Made: {date.today().isoformat()} · Gels: {len(gels)} ·
+Annotated: {len(annotated_gels)}</p>
 </header>
 <main>
-<h2>Summary</h2>
+<h2>1. All annotated gels, one line each</h2>
+<p class="small">Click a name to jump to that gel's details.</p>
 {summary_table}
+<h2>2. Details, one box per gel</h2>
 {sections}
 {not_annotated_html if not_annotated else ""}
 </main>
